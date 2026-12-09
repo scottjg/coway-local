@@ -35,6 +35,8 @@ from .telemetry import decode_report
 _LOGGER = logging.getLogger(__name__)
 MAC = re.compile(r"[0-9A-F]{12}\Z")
 STOP_STEP_SECONDS = 10
+API_NO = re.compile(r"[A-Za-z0-9]{1,16}\Z")
+MAX_REPORT_KINDS = 32
 
 
 def local_serial(mac: str) -> str:
@@ -95,6 +97,8 @@ class DeviceState:
     telemetry: dict[str, int | None] = field(default_factory=dict)
     prefilter_cycle: int | None = None
     firmware: str | None = None
+    # Latest report attributes per API number, for diagnostics on unmapped models.
+    reports: dict[str, dict] = field(default_factory=dict)
 
 
 class LocalService:
@@ -442,6 +446,9 @@ class LocalService:
         if state is None:
             return
         state.last_seen = time.time()
+        if isinstance(api, str) and API_NO.fullmatch(api):
+            if api in state.reports or len(state.reports) < MAX_REPORT_KINDS:
+                state.reports[api] = attributes
         if api in ("A1010", "A1012"):
             for key, value in attributes.items():
                 if isinstance(key, str) and key.startswith(api + ".") and type(value) is int:
@@ -568,7 +575,8 @@ class LocalService:
             self.changed(serial)
 
     def diagnostics(self):
-        # Deliberately omit keys, certificates, tokens, identities, IPs and raw payloads.
+        # Deliberately omit keys, certificates, tokens and the identities this integration
+        # assigns. A fan's report attributes are included as sent, to map other models.
         return {
             "running": self.started,
             "amqtt_version": AMQTT_VERSION,
@@ -580,6 +588,11 @@ class LocalService:
                     "model": d["model"],
                     "online": self.states[s].online,
                     "has_reported_state": bool(self.states[s].settings),
+                    "firmware": self.states[s].firmware,
+                    "last_reports": {
+                        api: dict(sorted(report.items(), key=lambda item: str(item[0])))
+                        for api, report in sorted(self.states[s].reports.items())
+                    },
                 }
                 for s, d in self.devices.items()
             ],

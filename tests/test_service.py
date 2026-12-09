@@ -216,6 +216,15 @@ async def test_dropped_publications_are_reported_once_without_identity(service, 
     ]
 
 
+async def test_diagnostics_include_reports_as_sent(service, fan):
+    report = {"A1020.0001": 7, "A1020.0099": 42, "A1020.0100": "text", "other": [1.5, None]}
+    await asyncio.to_thread(fan.report, report)
+    await eventually(lambda: service.states[fan.serial].reports.get("A1020") == report)
+    device = service.diagnostics()["devices"][0]
+    assert device["last_reports"]["A1020"] == report
+    assert fan.serial not in json.dumps(service.diagnostics())
+
+
 async def test_persistence_reload_and_removal(service, fan):
     ca = (service.root / "ca.pem").read_bytes()
     cert = (service.root / "devices" / f"{fan.serial}.pem").read_bytes()
@@ -229,6 +238,7 @@ async def test_persistence_reload_and_removal(service, fan):
     await service.set(fan.serial, "speed", "3")
     diagnostics = json.dumps(service.diagnostics())
     assert fan.serial not in diagnostics and "127.0.0.1" not in diagnostics
+    assert service.diagnostics()["devices"][0]["last_reports"]
     await service.remove(fan.serial)
     assert not service.devices
     assert not (service.root / "devices" / f"{fan.serial}.key").exists()
