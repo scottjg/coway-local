@@ -1,5 +1,5 @@
-import { bytes, uuid, p001, p002, randomLetters, fragments, Reassembler, decodeProto, parseScan, STATUS, FAILURE_CODES, BROKER_RETRY } from './protocol.mjs?v=0.5.3';
-import { decodeSetup, readIdentity, requestFan, softapCommand, wifiConfig } from './bootstrap.mjs?v=0.5.3';
+import { bytes, uuid, p001, p002, randomLetters, fragments, Reassembler, decodeProto, parseScan, STATUS, FAILURE_CODES, BROKER_RETRY } from './protocol.mjs?v=0.5.4';
+import { decodeSetup, readIdentity, requestFan, softapCommand, wifiConfig } from './bootstrap.mjs?v=0.5.4';
 
 // Strip the fragment before any Bluetooth interaction; do not persist it.
 let setupFragment = location.hash;
