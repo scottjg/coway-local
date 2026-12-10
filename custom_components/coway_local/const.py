@@ -1,7 +1,6 @@
 """Observed AP-1022K protocol; identifiers are not shared with the cloud integration."""
 
 DOMAIN = "coway_local"
-MODEL = "AP-1022K"
 SERVICE_CODE = "002AIR007"
 PROVISIONER_URL = "https://scottjg.github.io/coway-local/"
 # Setup-link format. The page for format N is published under <PROVISIONER_URL>/vN/,
@@ -19,8 +18,12 @@ SETTINGS = {
     "mode": ("A1011", "0002", {"smart": 1, "sleep": 2}),
     "speed": ("A1011", "0003", {"1": 1, "2": 2, "3": 3}),
     "lighting": ("A1011", "0007", {"1": 1, "2": 2, "3": 3, "4": 0}),
+    # Fans whose panel light is only on or off take the same attribute.
+    "panel_light": ("A1011", "0007", {"off": 0, "on": 2}),
     "timer": ("A1011", "0008", {"off": 0, "1 hour": 60, "4 hours": 240, "8 hours": 480}),
     "sensitivity": ("A1011", "000A", {"sensitive": 1, "moderate": 2, "insensitive": 3}),
     "prefilter_cycle": ("A1051", "0001", {"2 weeks": 112, "3 weeks": 168, "4 weeks": 224}),
 }
+# How a fan's panel light is controlled; None means decide from its reports.
+LIGHT_TYPES = ("levels", "on_off")
 REPLIES = {"A1011": "A1010", "A1013": "A1012", "A1051": "A1050"}

@@ -21,7 +21,7 @@ from . import pki
 from .broker import AMQTT_VERSION, CowayBroker
 from .const import (
     DEFAULT_PREFILTER_CYCLE,
-    MODEL,
+    LIGHT_TYPES,
     PAIRING_SECONDS,
     PROVISIONER_URL,
     REPLIES,
@@ -37,6 +37,9 @@ MAC = re.compile(r"[0-9A-F]{12}\Z")
 STOP_STEP_SECONDS = 10
 API_NO = re.compile(r"[A-Za-z0-9]{1,16}\Z")
 MAX_REPORT_KINDS = 32
+# Attributes whose presence in a fan's reports decides which entities it gets.
+# A1012 answers a status query with the same settings A1010 confirms.
+CAPABILITY = re.compile(r"(A1010|A1012|A1020)\.([0-9A-F]{4})\Z")
 
 
 def local_serial(mac: str) -> str:
@@ -129,6 +132,71 @@ class LocalService:
         for listener in tuple(self.listeners):
             listener(serial)
 
+    def reports(self, serial, *attributes):
+        """Whether the fan sends any of these attributes, named like "A1020.0002".
+
+        None until the fan has sent a report of each kind asked about, because
+        only then is an attribute's absence known.
+        """
+        reported = self.devices.get(serial, {}).get("reported", ())
+        if any(attribute in reported for attribute in attributes):
+            return True
+        kinds = {attribute[:5] for attribute in attributes}
+        seen = {attribute[:5] for attribute in reported}
+        return False if kinds <= seen else None
+
+    def light_type(self, serial):
+        """ "levels", "on_off", or None while the fan's reports have not settled it."""
+        chosen = self.devices.get(serial, {}).get("light_type")
+        if chosen in LIGHT_TYPES:
+            return chosen
+        # The fans seen with a stepped panel light also report ambient light;
+        # those whose light is only on or off do not.
+        measures_light = self.reports(serial, "A1020.0007")
+        return None if measures_light is None else "levels" if measures_light else "on_off"
+
+    async def set_light_type(self, serial, light_type):
+        """Fix how the panel light is controlled, or pass None to decide from reports."""
+        if light_type is not None and light_type not in LIGHT_TYPES:
+            raise ValueError("Unknown panel light type")
+        async with self.enrollment_lock:
+            device = self.devices.get(serial)
+            if device is None:
+                raise ValueError("Unknown fan")
+            previous = device.get("light_type")
+            if light_type is None:
+                device.pop("light_type", None)
+            else:
+                device["light_type"] = light_type
+            try:
+                await self.save()
+            except OSError:
+                device.pop("light_type", None)
+                if previous is not None:
+                    device["light_type"] = previous
+                raise
+        self.changed(serial)
+
+    async def record_capabilities(self, serial, attributes):
+        found = set()
+        for key in attributes:
+            match = CAPABILITY.match(key) if isinstance(key, str) else None
+            if match:
+                found.add(f"{'A1010' if match[1] == 'A1012' else match[1]}.{match[2]}")
+        device = self.devices.get(serial)
+        if device is None or found <= set(device.get("reported", ())):
+            return
+        async with self.enrollment_lock:
+            device = self.devices.get(serial)
+            if device is None:
+                return
+            device["reported"] = sorted(found | set(device.get("reported", ())))
+            try:
+                await self.save()
+            except OSError:
+                # Still known for this run; the next new attribute saves again.
+                _LOGGER.exception("Could not save the attributes a fan reports")
+
     def task(self, coroutine):
         task = asyncio.create_task(coroutine)
         self.tasks.add(task)
@@ -143,6 +211,9 @@ class LocalService:
         if data.get("version") != 1:
             raise ValueError("Unsupported credential store version")
         self.devices.update(data["devices"])
+        for device in self.devices.values():
+            # Releases up to 0.5.4 recorded every fan as an AP-1022K.
+            device.pop("model", None)
         self.states.update(
             {
                 serial: DeviceState(
@@ -273,7 +344,6 @@ class LocalService:
         cfg = self.config
         return {
             "v": SETUP_FORMAT,
-            "model": MODEL,
             "caUrl": f"http://{cfg.host}:{cfg.http_port}/ca.pem",
             "certSvrUrl": f"https://{cfg.host}:{cfg.https_port}/n",
             "certToken": pairing.token,
@@ -346,7 +416,6 @@ class LocalService:
                 "serial": serial,
                 "mac": mac,
                 "name": name,
-                "model": MODEL,
                 "fingerprint": pin,
                 # Durable intent: a restart before the first acknowledgement
                 # must retry initialization, not assume the default was applied.
@@ -449,6 +518,7 @@ class LocalService:
         if isinstance(api, str) and API_NO.fullmatch(api):
             if api in state.reports or len(state.reports) < MAX_REPORT_KINDS:
                 state.reports[api] = attributes
+        await self.record_capabilities(serial, attributes)
         if api in ("A1010", "A1012"):
             for key, value in attributes.items():
                 if isinstance(key, str) and key.startswith(api + ".") and type(value) is int:
@@ -585,7 +655,6 @@ class LocalService:
             },
             "devices": [
                 {
-                    "model": d["model"],
                     "online": self.states[s].online,
                     "has_reported_state": bool(self.states[s].settings),
                     "firmware": self.states[s].firmware,

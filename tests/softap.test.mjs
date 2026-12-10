@@ -12,7 +12,7 @@ const FAKE_FAN = fileURLToPath(new URL('./fake-fan.mjs', import.meta.url));
 const MAC = '8472076294F3';
 
 const bundle = {
-  v: 1, model: 'AP-1022K',
+  v: 1,
   certToken: 'a'.repeat(16) + 'b_-9'.repeat(4), expiresAt: Date.now() + 900000,
   caUrl: 'http://192.0.2.1:8080/ca.pem',
   certSvrUrl: 'https://192.0.2.1:9443/n',

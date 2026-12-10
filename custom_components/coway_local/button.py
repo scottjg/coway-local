@@ -8,7 +8,13 @@ from .entity import CowayEntity, setup_devices
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    setup_devices(entry, async_add_entities, lambda service, serial: [Refresh(service, serial)])
+    setup_devices(
+        hass,
+        entry,
+        "button",
+        async_add_entities,
+        lambda service, serial: [("refresh", True, lambda: Refresh(service, serial))],
+    )
 
 
 class Refresh(CowayEntity, ButtonEntity):

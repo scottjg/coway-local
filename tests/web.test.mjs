@@ -6,7 +6,7 @@ import {p001, p002, utf8, hex, fragments, Reassembler, decodeProto, localSerial}
 
 const now = 1800000000000;
 const bundle = {
-  v: 1, model: 'AP-1022K',
+  v: 1,
   certToken: 'a'.repeat(32), expiresAt: now + 900000,
   caUrl: 'http://192.0.2.1:8080/ca.pem',
   certSvrUrl: 'https://192.0.2.1:9443/n',
@@ -60,15 +60,19 @@ test('P001 and AES-CBC P002 match the independently generated protocol fixture',
   for (const packet of packets.slice(0, -1)) assert.equal(assembler.feed(packet), null);
   assert.equal(hex(assembler.feed(packets.at(-1))), fixture.p002);
 });
-test('fragment decoder supports UTF-8 without putting credentials in a query', () => {
-  const input = {...bundle, model: 'Modèle · 空气'};
-  const encoded = Buffer.from(JSON.stringify(input)).toString('base64url');
-  assert.deepEqual(decodeSetup('#setup=' + encoded, now), input);
+test('fragment decoder reads a link without putting credentials in a query', () => {
+  const encoded = Buffer.from(JSON.stringify(bundle)).toString('base64url');
+  assert.deepEqual(decodeSetup('#setup=' + encoded, now), bundle);
+});
+test('the model label older releases put in the link is ignored', () => {
+  for (const model of ['AP-1022K', 'Modèle · 空气', '', null, 'x'.repeat(81)]) {
+    const encoded = Buffer.from(JSON.stringify({...bundle, model})).toString('base64url');
+    assert.deepEqual(decodeSetup('#setup=' + encoded, now), bundle);
+  }
 });
 test('expired and malformed destinations are rejected before Bluetooth writes', () => {
   for (const patch of [
     {expiresAt: now}, {v: 2}, {v: undefined}, {certToken: 'bad'},
-    {model: null}, {model: ''}, {model: 'x'.repeat(81)},
     {certSvrUrl: 'http://192.0.2.1:9443/n'},
     {certSvrUrl: 'https://192.0.2.2:9443/n'},
     {caUrl: 'http://user:secret@192.0.2.1:8080/ca.pem'},
@@ -140,14 +144,13 @@ test('advertisement filters admit the captured fan and alternate product codes, 
   for (const company of [0x004c, 0x05a7, 0x0065, 0x0ba9, 0x047f, 0x0334, 0x07e0, 0x8842])
     assert.equal(matches(company, captured), false);
 });
-test('different advertised names and model labels can reach Wi-Fi configuration', () => {
+test('different advertised names can reach Wi-Fi configuration', () => {
   const network = {ssid: 'Example', bssid: 'aabbccddeeff', channel: 6, security: 4};
   for (const name of ['AP-OTHER_334455', 'Bedroom purifier', '', undefined]) {
     const identity = readIdentity(name, {
       1: utf8.encode('COWAY334455'), 2: utf8.encode('00:11:22:33:44:55'),
     });
-    const input = {...bundle, model: 'Experimental model'};
-    const encoded = Buffer.from(JSON.stringify(input)).toString('base64url');
+    const encoded = Buffer.from(JSON.stringify(bundle)).toString('base64url');
     const decoded = decodeSetup('#setup=' + encoded, now);
     const config = wifiConfig(decoded, identity, network, 'testwifi', now);
     assert.equal(identity.name, name || 'COWAY334455');

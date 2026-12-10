@@ -1,9 +1,10 @@
-"""Decode the A1020 measurements observed on the AP-1022K."""
+"""Decode the A1020 measurements observed on the AP-1022K, Airmega 300S and Mighty-S."""
 
 # Wire suffix: (entity key, upper bound, convert usage to remaining).
 # PM2.5 and light have no verified upper bound; only accept nonnegative integers.
 FIELDS = {
     "0001": ("pm25", None, False),
+    "0002": ("pm10", None, False),
     "0007": ("illuminance", None, False),
     "0011": ("prefilter_remaining", 100, True),
     "0012": ("max2_remaining", 100, True),

@@ -1,9 +1,10 @@
 """The additional settings captured from the original app."""
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 
-from .const import SETTINGS
+from .const import LIGHT_TYPES, SETTINGS
 from .entity import CowayEntity, setup_devices
 
 LABELS = {
@@ -14,12 +15,51 @@ LABELS = {
 }
 
 
+LIGHT_TYPE_OPTIONS = {"Automatic": None, "Levels": "levels", "On/off": "on_off"}
+assert set(LIGHT_TYPE_OPTIONS.values()) == {None, *LIGHT_TYPES}
+
+
+def light_is(service, serial, light_type):
+    current = service.light_type(serial)
+    return None if current is None else current == light_type
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
-    setup_devices(
-        entry,
-        async_add_entities,
-        lambda service, serial: [CowaySelect(service, serial, key) for key in LABELS],
-    )
+    def candidates(service, serial):
+        for key in LABELS:
+            # The level select is for fans with a stepped panel light; the others
+            # get the switch in switch.py.
+            wanted = light_is(service, serial, "levels") if key == "lighting" else True
+            yield key, wanted, lambda key=key: CowaySelect(service, serial, key)
+        yield "light_type", True, lambda: LightType(service, serial)
+
+    setup_devices(hass, entry, "select", async_add_entities, candidates)
+
+
+class LightType(CowayEntity, SelectEntity):
+    """Overrides the guess at whether a fan's panel light has levels or is on/off."""
+
+    _attr_name = "Panel light type"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = list(LIGHT_TYPE_OPTIONS)
+
+    def __init__(self, service, serial):
+        super().__init__(service, serial, "light_type")
+
+    @property
+    def available(self):
+        return self.service.started
+
+    @property
+    def current_option(self):
+        chosen = self.service.devices.get(self.serial, {}).get("light_type")
+        return next((n for n, v in LIGHT_TYPE_OPTIONS.items() if v == chosen), "Automatic")
+
+    async def async_select_option(self, option):
+        try:
+            await self.service.set_light_type(self.serial, LIGHT_TYPE_OPTIONS[option])
+        except (OSError, ValueError) as error:
+            raise HomeAssistantError(f"Could not save the panel light type: {error}") from error
 
 
 class CowaySelect(CowayEntity, SelectEntity):

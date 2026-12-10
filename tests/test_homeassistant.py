@@ -119,7 +119,17 @@ def return_path(flow):
 
 async def test_entities_and_control_services(ha, ha_fan):
     hass = ha.hass
-    assert len([s for s in hass.states.async_all() if "test_fan" in s.entity_id]) == 11
+    # Before its first measurement report: the entities every fan has, and none
+    # for the alerts this fan's settings do not include.
+    assert {s.entity_id for s in hass.states.async_all() if "test_fan" in s.entity_id} == {
+        "fan.test_fan",
+        "select.test_fan_timer",
+        "select.test_fan_smart_mode_sensitivity",
+        "select.test_fan_pre_filter_cleaning_cycle",
+        "select.test_fan_panel_light_type",
+        "button.test_fan_refresh_status",
+        "binary_sensor.test_fan_connection",
+    }
     registry = er.async_get(hass)
     last_seen_id = registry.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_last_seen")
     assert registry.async_get(last_seen_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
@@ -153,12 +163,17 @@ async def test_measurement_sensors(ha, ha_fan):
     def pm25():
         return hass.states.get("sensor.test_fan_pm2_5").state
 
+    # A fan gets its measurement entities when it first reports them.
     for entity_id in SENSORS:
-        assert hass.states.get(entity_id).state == "unknown"
+        assert hass.states.get(entity_id) is None
     await asyncio.to_thread(
         ha_fan.report, {"A1020.0001": 0, "A1020.0007": 617, "A1020.0011": 25, "A1020.0012": 71}
     )
-    await eventually(lambda: pm25() == "0")
+    await eventually(lambda: hass.states.get("sensor.test_fan_pm2_5") and pm25() == "0")
+    assert hass.states.get("sensor.test_fan_pm10") is None
+    # It measures ambient light, so its panel light is taken to have levels.
+    assert hass.states.get("select.test_fan_lighting_level").state == "4"
+    assert hass.states.get("switch.test_fan_panel_light") is None
     for entity_id, (value, unit, device_class) in SENSORS.items():
         state = hass.states.get(entity_id)
         assert state.state == value
@@ -289,6 +304,10 @@ async def test_enrollment_finishes_when_the_fan_connects_before_the_return(ha, h
 
 async def test_reload_keeps_devices_and_unload_stops_the_service(ha, ha_fan):
     hass, entry = ha.hass, ha.entry
+    await asyncio.to_thread(
+        ha_fan.report, {"A1020.0001": 0, "A1020.0007": 617, "A1020.0011": 25, "A1020.0012": 71}
+    )
+    await eventually(lambda: all(hass.states.get(entity_id) for entity_id in SENSORS))
     await asyncio.to_thread(ha_fan.close)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -346,6 +365,115 @@ async def test_server_settings_form_accepts_the_advanced_section(ha):
     saved = await ha.options.async_configure(flow["flow_id"], {"host": host, "advanced": advanced})
     assert saved["type"] == "create_entry"
     assert saved["data"] == asdict(ha.service.config)
+
+
+async def test_fan_without_pm25_or_light_sensor_gets_its_own_entities(ha):
+    """The attributes an Airmega 300S reports: PM10, a dust level, alerts, two covers."""
+    hass, service = ha.hass, ha.service
+    await enroll(service)
+    fan = await asyncio.to_thread(Fan, service.root, service.config.mqtt_port)
+    fan.settings |= {"0007": 2, "000E": 3, "0018": 1, "0019": 0, "0021": 0, "0022": 0}
+
+    def state(entity_id):
+        return getattr(hass.states.get(entity_id), "state", None)
+
+    try:
+        await asyncio.to_thread(fan.open)
+        await eventually(lambda: state("sensor.test_fan_air_quality_level") == "3")
+        assert state("binary_sensor.test_fan_pre_filter_alert") == "on"
+        assert state("binary_sensor.test_fan_max2_filter_alert") == "off"
+        assert state("binary_sensor.test_fan_cover") == "off"
+        assert state("binary_sensor.test_fan_second_cover") == "off"
+        # Not known until the measurement report: whether the light has levels.
+        assert state("switch.test_fan_panel_light") is None
+        assert state("select.test_fan_lighting_level") is None
+
+        await asyncio.to_thread(fan.report, {"A1020.0002": 15, "A1020.0011": 0, "A1020.0012": 3})
+        await eventually(lambda: state("sensor.test_fan_pm10") == "15")
+        assert hass.states.get("sensor.test_fan_pm10").attributes["device_class"] == "pm10"
+        assert state("sensor.test_fan_max2_filter_remaining") == "97"
+        assert state("sensor.test_fan_pm2_5") is None
+        assert state("sensor.test_fan_ambient_light") is None
+        assert state("select.test_fan_lighting_level") is None
+
+        light = "switch.test_fan_panel_light"
+        assert state(light) == "on"
+        await hass.services.async_call("switch", "turn_off", {"entity_id": light}, blocking=True)
+        assert state(light) == "off" and fan.settings["0007"] == 0
+        await hass.services.async_call("switch", "turn_on", {"entity_id": light}, blocking=True)
+        assert state(light) == "on" and fan.settings["0007"] == 2
+
+        # The guess can be overridden per fan, and the choice survives a reload.
+        kind = "select.test_fan_panel_light_type"
+        assert state(kind) == "Automatic"
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": kind, "option": "Levels"}, blocking=True
+        )
+        await hass.async_block_till_done()
+        assert state(light) is None
+        assert state("select.test_fan_lighting_level") == "2"
+        await asyncio.to_thread(fan.close)
+        await hass.config_entries.async_reload(ha.entry.entry_id)
+        await hass.async_block_till_done()
+        assert state(kind) == "Levels"
+        assert state("select.test_fan_lighting_level") == "unavailable"
+        assert state("sensor.test_fan_pm10") == "unavailable"
+        assert state(light) is None
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": kind, "option": "Automatic"}, blocking=True
+        )
+        await hass.async_block_till_done()
+        assert state(light) == "unavailable"
+        assert state("select.test_fan_lighting_level") is None
+    finally:
+        await asyncio.to_thread(fan.close)
+
+
+async def test_entities_from_an_earlier_release_are_dropped_once_known_unsupported(ha, ha_fan):
+    hass = ha.hass
+    registry = er.async_get(hass)
+    # 0.5.4 and earlier gave every fan these, whatever it reported.
+    for key in ("pm25", "illuminance", "lighting"):
+        domain = "select" if key == "lighting" else "sensor"
+        registry.async_get_or_create(domain, DOMAIN, f"{SERIAL}_{key}", config_entry=ha.entry)
+
+    def registered(domain, key):
+        return registry.async_get_entity_id(domain, DOMAIN, f"{SERIAL}_{key}")
+
+    # Kept, and loaded, until the fan's measurement report says otherwise.
+    ha.service.changed(SERIAL)
+    await hass.async_block_till_done()
+    assert hass.states.get(registered("sensor", "pm25")).state == "unknown"
+    assert hass.states.get(registered("select", "lighting")).state == "4"
+
+    await asyncio.to_thread(ha_fan.report, {"A1020.0002": 4, "A1020.0011": 0})
+    await eventually(lambda: registered("sensor", "pm10"))
+    await hass.async_block_till_done()
+    for domain, key in (("sensor", "pm25"), ("sensor", "illuminance"), ("select", "lighting")):
+        assert registered(domain, key) is None
+    assert registered("switch", "panel_light")
+    assert not [s for s in hass.states.async_all() if s.entity_id.endswith(("pm2_5", "level"))]
+
+
+async def test_no_model_is_shown_and_an_earlier_label_is_cleared(ha, ha_fan):
+    hass = ha.hass
+    devices = dr.async_get(hass)
+
+    def device():
+        return devices.async_get_device_by_identifier((DOMAIN, SERIAL), ha.entry.entry_id)
+
+    assert device().model is None and device().manufacturer == "Coway"
+    assert "model" not in ha.service.devices[SERIAL]
+    assert "model" not in ha.service.diagnostics()["devices"][0]
+    # As releases up to 0.5.4 left it, in the registry and in the stored record.
+    devices.async_update_device(device().id, model="AP-1022K")
+    ha.service.devices[SERIAL]["model"] = "AP-1022K"
+    await ha.service.save()
+    await asyncio.to_thread(ha_fan.close)
+    await hass.config_entries.async_reload(ha.entry.entry_id)
+    await hass.async_block_till_done()
+    assert device().model is None
+    assert "model" not in ha.entry.runtime_data.devices[SERIAL]
 
 
 async def test_fan_removed_and_enrolled_again_gets_its_entities_back(ha, ha_fan):

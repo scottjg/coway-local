@@ -13,6 +13,13 @@ def test_report_converts_filter_usage_to_remaining():
     }
 
 
+def test_pm10_is_decoded_for_fans_that_report_it_instead_of_pm25():
+    assert decode_report({"A1020.0002": 15, "A1020.0011": 0}) == {
+        "pm10": 15,
+        "prefilter_remaining": 100,
+    }
+
+
 def test_absent_and_unknown_fields_are_left_out():
     assert decode_report({"A1020.0001": 2, "A1020.9999": 42}) == {"pm25": 2}
 

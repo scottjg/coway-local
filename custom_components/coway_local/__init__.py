@@ -23,6 +23,7 @@ PLATFORMS = [
     Platform.SENSOR,
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
+    Platform.SWITCH,
 ]
 type CowayConfigEntry = ConfigEntry[LocalService]
 

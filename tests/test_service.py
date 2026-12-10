@@ -225,6 +225,35 @@ async def test_diagnostics_include_reports_as_sent(service, fan):
     assert fan.serial not in json.dumps(service.diagnostics())
 
 
+async def test_reported_attributes_decide_capabilities_and_persist(service, fan):
+    serial = fan.serial
+    # The status reply has arrived; no measurement report has.
+    assert service.reports(serial, "A1010.0007") is True
+    assert service.reports(serial, "A1010.0018") is False
+    assert service.reports(serial, "A1020.0001") is None
+    assert service.reports(serial, "A1010.0018", "A1020.0001") is None
+    assert service.light_type(serial) is None
+
+    await asyncio.to_thread(fan.report, {"A1020.0002": "not a number", "bad": 1, 7: 2})
+    await eventually(lambda: service.reports(serial, "A1020.0001") is False)
+    assert service.reports(serial, "A1020.0002") is True
+    assert service.light_type(serial) == "on_off"
+    await asyncio.to_thread(fan.report, {"A1020.0007": 100})
+    await eventually(lambda: service.light_type(serial) == "levels")
+
+    await service.set_light_type(serial, "on_off")
+    with pytest.raises(ValueError):
+        await service.set_light_type(serial, "dimmer")
+    await asyncio.to_thread(fan.close)
+    await service.stop()
+    await service.start()
+    assert service.light_type(serial) == "on_off"
+    assert service.reports(serial, "A1020.0002", "A1020.0001") is True
+    await service.set_light_type(serial, None)
+    assert service.light_type(serial) == "levels"
+    await asyncio.to_thread(fan.open)
+
+
 async def test_persistence_reload_and_removal(service, fan):
     ca = (service.root / "ca.pem").read_bytes()
     cert = (service.root / "devices" / f"{fan.serial}.pem").read_bytes()

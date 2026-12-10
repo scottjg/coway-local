@@ -1,23 +1,48 @@
 """Push-driven entities for each independently enrolled fan."""
 
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN, MODEL
+from .const import DOMAIN
 
 
-def setup_devices(entry, async_add_entities, factory):
+def setup_devices(hass, entry, domain, async_add_entities, candidates):
+    """Keep each fan's entities on this platform in step with what the fan reports.
+
+    candidates(service, serial) yields (key, wanted, build) for every entity a fan
+    could have. wanted is True or False once the fan's reports settle it, and None
+    before that: then an entity that already exists is kept, and no new one is made.
+    """
     service = entry.runtime_data
-    known = set()
+    registry = er.async_get(hass)
+    added = set()
 
     def changed(serial=None):
         # Forget removed fans, so one that is enrolled again gets entities again.
-        known.intersection_update(service.devices)
+        for item in tuple(added):
+            if item[0] not in service.devices:
+                added.discard(item)
+        new = []
         for device_id in service.devices:
-            if device_id not in known:
-                known.add(device_id)
-                async_add_entities(factory(service, device_id))
+            for key, wanted, build in candidates(service, device_id):
+                item = (device_id, key)
+                if wanted is True:
+                    existing = None
+                elif wanted is False or item not in added:
+                    existing = registry.async_get_entity_id(domain, DOMAIN, f"{device_id}_{key}")
+                else:
+                    continue
+                if wanted is False:
+                    added.discard(item)
+                    if existing:
+                        registry.async_remove(existing)
+                elif item not in added and (wanted or existing):
+                    added.add(item)
+                    new.append(build())
+        if new:
+            async_add_entities(new)
 
     entry.async_on_unload(service.subscribe(changed))
     changed()
@@ -47,7 +72,8 @@ class CowayEntity(Entity):
             identifiers={(DOMAIN, self.serial)},
             name=record.get("name", "Coway"),
             manufacturer="Coway",
-            model=record.get("model", MODEL),
+            # Clears the AP-1022K label that releases up to 0.5.4 gave every fan.
+            model=None,
             sw_version=self.state_data.firmware if self.state_data else None,
         )
 

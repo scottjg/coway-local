@@ -8,7 +8,13 @@ from .entity import CowayEntity, setup_devices
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    setup_devices(entry, async_add_entities, lambda service, serial: [CowayFan(service, serial)])
+    setup_devices(
+        hass,
+        entry,
+        "fan",
+        async_add_entities,
+        lambda service, serial: [("fan", True, lambda: CowayFan(service, serial))],
+    )
 
 
 class CowayFan(CowayEntity, FanEntity):

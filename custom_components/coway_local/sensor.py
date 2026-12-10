@@ -22,6 +22,13 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
+        key="pm10",
+        name="PM10",
+        device_class=SensorDeviceClass.PM10,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
         key="illuminance",
         name="Ambient light",
         device_class=SensorDeviceClass.ILLUMINANCE,
@@ -45,15 +52,35 @@ SENSORS = (
 )
 
 
+# The A1020 attribute behind each measurement; a fan gets only those it reports.
+ATTRIBUTES = {
+    "pm25": "A1020.0001",
+    "pm10": "A1020.0002",
+    "illuminance": "A1020.0007",
+    "prefilter_remaining": "A1020.0011",
+    "max2_remaining": "A1020.0012",
+}
+# A fan reports its air quality level under one of these settings: 000E on the
+# Airmega 300S and Mighty-S, 002F (the level by PM2.5) on the AP-1022K.
+AIR_QUALITY_LEVEL = ("000E", "002F")
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
-    setup_devices(
-        entry,
-        async_add_entities,
-        lambda service, serial: [
-            *(Measurement(service, serial, description) for description in SENSORS),
-            LastSeen(service, serial),
-        ],
-    )
+    def candidates(service, serial):
+        for description in SENSORS:
+            yield (
+                description.key,
+                service.reports(serial, ATTRIBUTES[description.key]),
+                lambda description=description: Measurement(service, serial, description),
+            )
+        yield (
+            "air_quality_level",
+            service.reports(serial, *(f"A1010.{suffix}" for suffix in AIR_QUALITY_LEVEL)),
+            lambda: AirQualityLevel(service, serial),
+        )
+        yield "last_seen", True, lambda: LastSeen(service, serial)
+
+    setup_devices(hass, entry, "sensor", async_add_entities, candidates)
 
 
 class Measurement(CowayEntity, SensorEntity):
@@ -65,6 +92,22 @@ class Measurement(CowayEntity, SensorEntity):
     def native_value(self):
         state = self.state_data
         return state.telemetry.get(self.entity_description.key) if state else None
+
+
+class AirQualityLevel(CowayEntity, SensorEntity):
+    """The fan's own grade of the air, 1 being the cleanest. The scale is not documented."""
+
+    _attr_name = "Air quality level"
+    _attr_icon = "mdi:air-filter"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, service, serial):
+        super().__init__(service, serial, "air_quality_level")
+
+    @property
+    def native_value(self):
+        settings = self.state_data.settings if self.state_data else {}
+        return next((settings[s] for s in AIR_QUALITY_LEVEL if s in settings), None)
 
 
 class LastSeen(CowayEntity, SensorEntity):

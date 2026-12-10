@@ -6,14 +6,16 @@ Using this integration disconnects your fan from the Coway cloud. The fan is pai
 
 Setup is done from a web page that uses Web Bluetooth to give the fan your Wi-Fi details and the address of your Home Assistant instance. Chrome only allows Web Bluetooth on HTTPS pages, so the setup page is hosted on GitHub Pages instead of being served by Home Assistant.
 
-This is experimental. It implements the protocol observed on one AP-1022K, and the only other model it has been used with is the AP-1720G. See [Compatibility](#compatibility).
+This is experimental. It implements the protocol observed on one AP-1022K, and the other models it has been used with are the AP-1720G, Airmega 300S and Mighty-S. See [Compatibility](#compatibility).
 
 ## What you get
 
 - **Fan:** power, three manual speeds, smart and sleep modes.
-- **Settings:** lighting level, timer, smart-mode sensitivity, pre-filter cleaning cycle.
-- **Sensors:** PM2.5, ambient light, pre-filter remaining, MAX2 filter remaining.
+- **Settings:** panel light, timer, smart-mode sensitivity, pre-filter cleaning cycle.
+- **Sensors:** PM2.5 or PM10, ambient light, air quality level, pre-filter remaining, MAX2 filter remaining, filter alerts, cover open.
 - **Status:** a connection sensor, a refresh button, and a last-seen timestamp (disabled by default).
+
+A fan gets the sensors and alerts it actually reports, so the list differs by model. They appear when the fan first reports them, which can be a few minutes after setup.
 
 ## Requirements
 
@@ -137,24 +139,39 @@ Also used with three AP-1720G (Airmega 250S) on Home Assistant Core 2026.11.1, f
 
 On all three, sensors and reconnecting after a Home Assistant restart work, and fan speed control was tried on a `02F9R`. The AP-1720G's own modes, such as rapid mode, and its light settings are not mapped: the controls use the AP-1022K's.
 
+An Airmega 300S and a Mighty-S were set up by a user over Bluetooth on Home Assistant Core 2026.12.1 ([issue 6](https://github.com/scottjg/coway-local/issues/6)). Power, timer, sensitivity and the filter readings worked. Their diagnostics showed that they report PM10 and an air quality level, with no PM2.5 or ambient light, and that their panel light is only on or off. The entities for those were written from that data and have not been tried on the fans.
+
 Not tested: other models, other firmware, and Home Assistant Container networking.
 
-Other models may get through Bluetooth setup, because the picker accepts any device that advertises like a Coway fan in setup mode ([how discovery works](BLE_DISCOVERY.md)). That does not make them compatible: the controls and sensors use the AP-1022K’s mappings.
+Other models may get through Bluetooth setup, because the picker accepts any device that advertises like a Coway fan in setup mode ([how discovery works](BLE_DISCOVERY.md)). That does not make them compatible: the controls use the AP-1022K’s mappings.
 
-Not implemented: PM10 and other air-quality metrics, filter notification flags, and firmware updates.
+Not implemented: modes other than smart and sleep, air-quality metrics other than PM2.5 and PM10, and firmware updates.
+
+### Panel light
+
+The panel light is one setting, `0007`, with two meanings. On the AP-1022K it is a level from 1 to 4. On the Airmega 300S and Mighty-S it is 2 for on and 0 for off, and the other values do nothing.
+
+No report names the model, so the integration guesses: a fan that reports ambient light gets the **Lighting level** select, and one that does not gets the **Panel light** switch. That rule fits the fans seen so far and is not documented by Coway. If it is wrong for a fan, set that fan’s **Panel light type** to *Levels* or *On/off*.
+
+To report a model that is not mapped, download the integration’s diagnostics, which include each fan’s latest reports as sent, and attach them to an issue with the model name.
 
 ### Sensor mappings
 
-The sensors read the fan’s periodic `A1020` reports.
+The measurements come from the fan’s periodic `A1020` reports. The level, alerts and covers come from its settings report, `A1010`.
 
 | Sensor | Attribute | Meaning |
 | --- | --- | --- |
 | PM2.5 | `A1020.0001` | Concentration in μg/m³ |
+| PM10 | `A1020.0002` | Concentration in μg/m³ |
 | Ambient light | `A1020.0007` | Illuminance in lx. The scaling has not been calibrated. |
 | Pre-filter remaining | `A1020.0011` | `100 − usage`: percent remaining until cleaning |
 | MAX2 filter remaining | `A1020.0012` | `100 − usage`: percent remaining until replacement |
+| Air quality level | `A1010.000E`, or `A1010.002F` on the AP-1022K | The fan’s own grade of the air. 1 is the cleanest; the rest of the scale is not documented. |
+| Pre-filter alert | `A1010.0018` | On when the pre-filter is due for cleaning |
+| MAX2 filter alert | `A1010.0019` | On when the filter is due for replacement |
+| Cover, Second cover | `A1010.0021`, `A1010.0022` | On when the cover is open |
 
-PM2.5 is identified by [Coway’s public sensor definitions](https://iocare2.coway.com/_next/static/chunks/3kv1xb4at9t7g.js). The light and filter mappings agree with [PyCoway’s sensor codes](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/constants.py) and [filter conversion](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/devices/parser.py). The filter percentages have not been compared side by side with the Coway app.
+PM2.5, PM10, the level, the alerts and the covers are named in the code tables of [Coway’s web app](https://iocare2.coway.com/), in its static scripts. The pre-filter alert was seen on with the pre-filter at 0% remaining; the MAX2 alert and the covers have not been seen on. The light and filter mappings agree with [PyCoway’s sensor codes](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/constants.py) and [filter conversion](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/devices/parser.py). The filter percentages have not been compared side by side with the Coway app.
 
 A sensor shows “unknown” until the fan’s first report after connecting, and when the fan reports a value that is out of range.
 

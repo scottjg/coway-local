@@ -47,9 +47,8 @@ export function readIdentity(advertisedName, fields) {
 
 export function validateBundle(value, now = Date.now()) {
   if (value?.v !== FORMAT) throw new Error('This setup page does not match your Coway Local version. Create a new setup link in Home Assistant.');
-  if (!value || typeof value.model !== 'string'
-    || !value.model.trim() || value.model.length > 80
-    || !/^[A-Za-z0-9_-]{32}$/.test(value.certToken ?? '')
+  // Releases up to 0.5.4 also send a model label, which is ignored.
+  if (!value || !/^[A-Za-z0-9_-]{32}$/.test(value.certToken ?? '')
     || !Number.isSafeInteger(value.expiresAt))
     throw new Error('Invalid setup link. Create a new one in Home Assistant.');
   if (value.expiresAt <= now) throw new Error('This setup link expired. Create a new one in Home Assistant.');
@@ -69,7 +68,7 @@ export function validateBundle(value, now = Date.now()) {
     || !/^[A-Za-z0-9_-]{32}$/.test(back.searchParams.get('state') ?? ''))
     throw new Error('Invalid Home Assistant return address. Create a new setup link.');
   return Object.freeze({
-    v: FORMAT, model: value.model,
+    v: FORMAT,
     certToken: value.certToken, expiresAt: value.expiresAt,
     caUrl: ca.href, certSvrUrl: cert.href,
     returnUrl: back.href,
@@ -122,7 +121,7 @@ export function wifiConfig(bundle, identity, network, password, now = Date.now()
 export function encodeSetup(bundle, now = Date.now()) {
   const value = validateBundle(bundle, now);
   const json = JSON.stringify({
-    v: value.v, model: value.model,
+    v: value.v,
     caUrl: value.caUrl, certSvrUrl: value.certSvrUrl,
     certToken: value.certToken, expiresAt: value.expiresAt,
     returnUrl: value.returnUrl,
