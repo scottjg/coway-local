@@ -26,16 +26,26 @@ function status(message = '', style = '') {
 }
 function showStage(next, focus = true) {
   stage = next;
-  for (const section of document.querySelectorAll('.card > section')) section.hidden = section.id !== `panel-${next}`;
+  for (const section of document.querySelectorAll('.wizard > section')) section.hidden = section.id !== `panel-${next}`;
   for (const item of document.querySelectorAll('[data-stage]')) {
     const current = item.dataset.stage === next;
     if (current) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
     item.classList.toggle('done', stages.indexOf(item.dataset.stage) < stages.indexOf(next));
   }
-  document.querySelector('.wizard-steps').hidden = next === 'hotspot';
+  document.querySelector('.wizard-steps').hidden = !bluetoothReady || !stages.includes(next);
+  document.querySelector('header').classList.toggle('compact', next !== 'fan' && next !== 'unavailable');
+  if (next === 'fan') {
+    $('title-fan').textContent = connected() ? 'Fan selected' : 'Pair your fan';
+    $('pairing-help').hidden = connected() || !bluetoothReady;
+    $('hotspot-help').hidden = $('pairing-help').hidden;
+  }
   $(`panel-${next}`).querySelector('[data-status-slot]').append($('status'));
   status();
-  if (focus) $(`title-${next}`).focus({ preventScroll: true });
+  if (focus) {
+    const title = $(`title-${next}`);
+    title.focus({ preventScroll: true });
+    if (title.getBoundingClientRect().top < 0) document.querySelector('.wizard').scrollIntoView();
+  }
   controls();
 }
 function progress(name) {
@@ -83,7 +93,7 @@ function releaseConnection() {
   channels = new Map();
   previous?.gatt?.disconnect();
   clearPassword();
-  $('network').replaceChildren();
+  $('network').replaceChildren(new Option('Select a network', ''));
   $('device').hidden = true;
 }
 function unavailable(error) {
@@ -91,12 +101,13 @@ function unavailable(error) {
   clearTimeout(expiryTimer);
   releaseConnection();
   showStage('unavailable');
-  status(error.message || String(error), 'error');
+  $('link-help').hidden = !!error;
+  if (error) status(error.message || String(error), 'error');
   $('expiry').textContent = '';
 }
 function ensureLink() {
   if (!saved || saved.expiresAt <= Date.now()) {
-    unavailable(new Error('This setup link expired. Create a new Bluetooth setup link in Home Assistant.'));
+    unavailable(new Error('This setup link expired. Create a new one in Home Assistant.'));
     return false;
   }
   return true;
@@ -236,7 +247,6 @@ $('connect').addEventListener('click', async () => {
     const info = decodeProto(await channels.get(INFO).receive(12000));
     if (attempt !== generation) return;
     identity = readIdentity(selected.name, info); phase = 'connected';
-    $('target').textContent = identity.name;
     $('device').textContent = `${identity.name} · Bluetooth connected`; $('device').hidden = false;
     log('Device identity read; notification channels ready.');
     showStage('wifi'); networkFields();
@@ -263,7 +273,6 @@ $('continue-wifi').addEventListener('click', () => {
 $('scan').addEventListener('click', scanNetworks);
 $('disconnect').addEventListener('click', () => {
   releaseConnection(); phase = 'idle';
-  $('target').textContent = 'Your Coway fan';
   showStage('fan');
 });
 $('back-fan').addEventListener('click', () => showStage('fan'));
@@ -286,7 +295,7 @@ $('copy-command').addEventListener('click', async () => {
     status('Copy the selected command, then paste it into Terminal.');
   }
 });
-$('back-hotspot').addEventListener('click', () => { showStage('fan'); explainBluetooth(); });
+$('back-hotspot').addEventListener('click', () => showStage('fan'));
 $('back-wifi').addEventListener('click', () => showStage('wifi'));
 $('retry').addEventListener('click', () => {
   if (!ensureLink()) return;
@@ -334,8 +343,8 @@ async function waitStatus(command, final, timeout) {
       continue;
     }
     if (fields[2] !== 1 || FAILURE_CODES.has(code)) throw new Error(description);
-    if (code === 10) { progress('wifi'); status('Getting credentials from your local server…'); }
-    if (code === 50) { progress('certificates'); status('Connecting to your local server…'); }
+    if (code === 10) { progress('wifi'); status('Getting credentials from your local server…', 'sr-only'); }
+    if (code === 50) { progress('certificates'); status('Connecting to your local server…', 'sr-only'); }
     if (fields[1] === command && code === final) return;
   }
   throw new Error(brokerRetry ? BROKER_HELP : 'Timed out waiting for device setup');
@@ -354,7 +363,7 @@ $('provision').addEventListener('click', async () => {
   $('connect-help').hidden = false;
   $('connect-help').textContent = 'Keep this tab open and stay near the fan. This can take up to two minutes.';
   for (const item of document.querySelectorAll('[data-step]')) item.classList.remove('done');
-  showStage('connect'); progress(); status('Sending settings to your fan…');
+  showStage('connect'); progress(); status('Sending settings to your fan…', 'sr-only');
   try {
     channels.get(CONFIG).queue = [];
     const random = randomLetters(20);
@@ -363,7 +372,7 @@ $('provision').addEventListener('click', async () => {
     log('Starting browser-only Bluetooth provisioning.');
     await send(p001(random), 'Establishing setup key'); await waitStatus(1, 72, 15000);
     await send(message, 'Sending Wi-Fi settings');
-    progress('settings'); status('Waiting for the fan to join Wi-Fi…');
+    progress('settings'); status('Waiting for the fan to join Wi-Fi…', 'sr-only');
     await waitStatus(2, 61, 120000);
     if (attempt !== generation) return;
     progress('mqtt'); phase = 'complete'; busy = false;
@@ -380,18 +389,16 @@ $('provision').addEventListener('click', async () => {
   } catch (error) { if (attempt === generation) fail(error); }
   finally { if (attempt === generation) { busy = false; controls(); } }
 });
-function explainBluetooth() {
-  if (!bluetoothReady)
-    status('Bluetooth setup needs Chrome on a Mac or Android phone, over HTTPS or localhost. Safari and iPhone browsers are not supported. A fan that creates its own hotspot can be set up from here.', 'error');
-}
 function initialize() {
-  $('environment').textContent = bluetoothReady ? 'Bluetooth ready' : 'Chrome required';
+  $('environment').textContent = bluetoothReady ? 'Bluetooth ready' : 'Bluetooth unavailable';
+  $('browser-help').hidden = bluetoothReady;
+  $('bluetooth-actions').hidden = !bluetoothReady;
+  $('hotspot').classList.toggle('alternative', bluetoothReady);
+  if (!setupFragment) return unavailable();
   saved = decodeSetup(setupFragment); setupFragment = '';
   $('server').textContent = new URL(saved.certSvrUrl).host;
-  $('target').textContent = 'Your Coway fan';
-  $('expiry').textContent = 'Setup link expires at ' + new Date(saved.expiresAt).toLocaleTimeString() + '.';
+  $('expiry').textContent = 'Link expires at ' + new Date(saved.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   showStage('fan', false);
-  explainBluetooth();
   expiryTimer = setTimeout(() => {
     // Let an in-flight enrollment finish; the server also enforces expiry.
     if (phase !== 'provisioning' && phase !== 'complete') ensureLink();

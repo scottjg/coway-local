@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 520" fill="none">
+  <defs>
+    <linearGradient id="shell">
+      <stop stop-color="#bcc9d6"/>
+      <stop offset=".04" stop-color="#d8e2ec"/>
+      <stop offset=".19" stop-color="#c9d5e1"/>
+      <stop offset=".255" stop-color="#bfcdda"/>
+      <stop offset=".31" stop-color="#e1eaf2"/>
+      <stop offset=".365" stop-color="#f9fbfd"/>
+      <stop offset=".86" stop-color="white"/>
+      <stop offset=".96" stop-color="#f4f8fc"/>
+      <stop offset="1" stop-color="#d0dbe7"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".24"/>
+      <stop offset=".3" stop-color="#eaf2ff" stop-opacity="0"/>
+      <stop offset=".98" stop-color="#7b93b1" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#55708b" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1=".6" x2="1" y2=".4">
+      <stop stop-color="#ecf2f7"/>
+      <stop offset=".65" stop-color="white"/>
+      <stop offset="1" stop-color="#edf4fd"/>
+    </linearGradient>
+    <linearGradient id="slat">
+      <stop stop-color="#6a798c"/>
+      <stop offset=".4" stop-color="#a2aeba"/>
+      <stop offset=".6" stop-color="#586879"/>
+      <stop offset="1" stop-color="#2c394a"/>
+    </linearGradient>
+    <linearGradient id="light">
+      <stop stop-color="#2c6efa"/>
+      <stop offset=".5" stop-color="#36caff"/>
+      <stop offset="1" stop-color="#3373ff"/>
+    </linearGradient>
+    <linearGradient id="feet">
+      <stop stop-color="#566776"/>
+      <stop offset=".6" stop-color="#7b8e9e"/>
+      <stop offset="1" stop-color="#a6b5c5"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#274668" stop-opacity=".27"/>
+      <stop offset=".65" stop-color="#426386" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#6886a6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grille" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4.75" r="2.55" fill="white"/>
+      <circle cx="4" cy="4" r="2.55" fill="#a0afc1"/>
+      <circle cx="4" cy="3.55" r="2.12" fill="#53667c"/>
+    </pattern>
+    <pattern id="vent" width="5" height="5" patternUnits="userSpaceOnUse">
+      <rect width="2.8" height="5" fill="url(#slat)"/>
+    </pattern>
+    <pattern id="inlet" width="5.5" height="260" patternUnits="userSpaceOnUse">
+      <rect width="3.4" height="260" rx="1.7" fill="#63768c"/>
+      <rect width="2.4" height="260" rx="1.2" fill="#28384c"/>
+    </pattern>
+    <filter id="blur" x="-50%" y="-75%" width="200%" height="250%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <path id="rim" d="M0 0q0 8 14 14l46 18q20 8 54 3L296 10q20-3 20-11"/>
+    <path id="foot" d="M0 0h30l-2 16q-1 4-5 5L8 23q-6 0-7-6z"/>
+  </defs>
+
+  <ellipse cx="227" cy="442" rx="218" ry="57" fill="url(#shadow)"/>
+  <path d="m74 412 236-24 88 43-216 40z" fill="#314c6c" opacity=".26" filter="url(#blur)"/>
+  <g transform="translate(12 0)">
+    <g fill="url(#feet)">
+      <use href="#foot" x="86" y="407"/>
+      <use href="#foot" x="154" y="445"/>
+      <use href="#foot" x="340" y="419"/>
+    </g>
+    <!-- The rolled shell wraps around the near corner. -->
+    <path id="body" d="M70 112V420q0 9 14 15l46 18q20 8 54 3l182-25q20-3 20-13V114Z" fill="url(#shell)"/>
+    <use href="#body" fill="url(#shade)"/>
+    <use href="#rim" transform="translate(70 121)" stroke="#a2b0bd" stroke-width="1.3"/>
+    <use href="#rim" transform="translate(70 122.3)" stroke="white" stroke-opacity=".78"/>
+    <use href="#rim" transform="translate(70 412)" stroke="#a2b0bd"/>
+    <use href="#rim" transform="translate(70 413)" stroke="white" stroke-opacity=".75"/>
+    <!-- Left inlet and recessed handle. -->
+    <g transform="matrix(1 .4 0 1 84 136)">
+      <rect x="2" y="10" width="42" height="14" rx="6" fill="#e5ecf4"/>
+      <rect x="2" y="9" width="42" height="14" rx="6" fill="#8d9fb3"/>
+      <rect x="3" y="9" width="40" height="10" rx="5" fill="#405368"/>
+      <rect x="3" y="9" width="40" height="6" rx="3" fill="#26384b"/>
+      <rect width="42" height="260" transform="translate(2 34) scale(1 .9)" fill="url(#inlet)"/>
+    </g>
+    <!-- Front panel. -->
+    <g transform="matrix(1 -.137 0 1 170 151)">
+      <text x="4" y="37" font-family="Arial, sans-serif" font-weight="bold" font-size="13" letter-spacing="-.85" fill="#475d73">coway</text>
+      <rect x="131" y="26" width="65" height="5" rx="2.5" fill="#b8c8db"/>
+      <rect x="132" y="26.7" width="63" height="3.6" rx="1.8" fill="url(#light)"/>
+      <circle cx="121" cy="29" r="1.4" fill="#5e758e"/>
+      <rect y="56" width="200" height="216" rx="6" fill="url(#grille)"/>
+    </g>
+    <!-- Exhaust and touch controls, projected onto the top plane. -->
+    <g transform="matrix(1 -.137 1 .4 56 110)">
+      <rect width="244" height="100" rx="26" fill="url(#lid)" stroke="white" stroke-width="1.7"/>
+      <rect x="10" y="8" width="224" height="62" rx="18" fill="#b4c1cf"/>
+      <rect x="11" y="9.5" width="222" height="60" rx="17" fill="#172438"/>
+      <rect x="13" y="11" width="218" height="57" rx="16" fill="url(#vent)"/>
+      <path d="M12 39h220" stroke="#0d1c30" stroke-opacity=".35" stroke-width="2"/>
+      <g stroke="#61748a" stroke-width="1.4" stroke-linecap="round">
+        <path d="M32 80a6 6 0 1 0 6 0m-3-3v6"/>
+        <circle cx="66" cy="84" r="5"/>
+        <path d="M66 81v3l3 1m19 0h12m-10-3h8m-6-3h4"/>
+        <circle cx="122" cy="84" r="5" stroke="#377dec"/>
+        <path d="M147 81q4-4 8 0m-6 3q2-2 4 0m-2 3h.1M175 84h10m-5-5v10"/>
+        <circle cx="208" cy="84" r="5"/>
+      </g>
+    </g>
+  </g>
+</svg>

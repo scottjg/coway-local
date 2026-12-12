@@ -7,152 +7,181 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-  <title>Coway · Local setup</title>
+  <title>Fan setup · Coway Local</title>
   <link rel="icon" href="./icon.png">
-  <link rel="stylesheet" href="./style.css?v=0.6.0">
+  <link rel="stylesheet" href="./style.css?v=0.6.0-1">
 </head>
 
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="bluetooth" viewBox="0 0 24 24">
+      <path d="m5 6 13 11-6 5V2l6 5L5 18"/>
+    </symbol>
+    <symbol id="wifi" viewBox="0 0 24 24">
+      <path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </symbol>
+  </svg>
   <main>
-    <header><span class="eyebrow">COWAY / LOCAL SETUP</span><span id="environment" class="badge">Checking
-        browser…</span></header>
-    <h1>Set up your fan.</h1>
-    <p class="intro">A few steps now. Local control from here on.</p>
-    <ol class="wizard-steps" aria-label="Setup steps">
-      <li data-stage="fan" aria-current="step"><span>1</span>Fan</li>
-      <li data-stage="wifi"><span>2</span>Wi-Fi</li>
-      <li data-stage="review"><span>3</span>Review</li>
-      <li data-stage="connect"><span>4</span>Connect</li>
-    </ol>
-    <div class="card">
-      <section id="panel-fan" aria-labelledby="title-fan">
-        <p class="step-label">Step 1 of 4</p>
-        <h2 id="title-fan" tabindex="-1">Connect to your fan</h2>
-        <p>Keep this device near your fan. Bluetooth is only needed during setup.</p>
-        <div class="device-summary"><span class="summary-label">Setting up</span><strong id="target">Open a setup link
-            from Home Assistant to begin.</strong></div>
-        <ol class="instructions">
-          <li>Put the fan in setup mode by holding down the Mode button. It may also be the button used to adjust fan speed.</li>
-          <li>Choose your fan in Chrome’s Bluetooth picker.</li>
-        </ol>
-        <p id="device" class="connection" hidden></p>
-        <div data-status-slot></div>
-        <div class="actions"><button id="connect" disabled>Choose fan</button><button id="continue-wifi"
-            hidden>Continue</button><button id="disconnect" class="secondary" hidden>Choose another fan</button></div>
-        <details class="help">
-          <summary>Which fans can I choose?</summary>
-          <p>The picker shows devices advertising Coway setup services. AP-1022K has been tested; other models using the
-            same setup protocol are experimental.</p>
-        </details>
-        <div class="hotspot-option">
-          <h3>Fan not in the picker?</h3>
-          <p>Some fans, such as the Airmega 250S with product code 02F9R, have no Bluetooth setup and create a Wi-Fi
-            hotspot of their own instead.</p>
-          <div class="actions"><button id="hotspot" class="secondary" disabled>Set up over the fan’s hotspot</button></div>
+    <div class="setup">
+      <header>
+        <h1>
+          <svg class="mark" viewBox="0 0 40 36" aria-hidden="true">
+            <path d="M3 14h20a5.5 5.5 0 1 0-5.5-5.5M8 21h23a5.5 5.5 0 0 0 5.5-5.5M3 28h15a4 4 0 0 1 4 4"/>
+          </svg>
+          Coway Local
+        </h1>
+        <img src="./purifier.svg" class="purifier" alt="" width="480" height="520">
+        <p class="caption">Fan setup for Home Assistant</p>
+      </header>
+      <div class="workspace">
+        <div class="wizard">
+          <ol class="wizard-steps" aria-label="Setup steps" hidden>
+            <li data-stage="fan">Fan</li>
+            <li data-stage="wifi">Wi-Fi</li>
+            <li data-stage="review">Review</li>
+            <li data-stage="connect">Connect</li>
+          </ol>
+          <section id="panel-fan" aria-labelledby="title-fan" hidden>
+            <h2 id="title-fan" tabindex="-1">Pair your fan</h2>
+            <div id="pairing-help">
+              <p>Stay near the fan and close the Coway app.</p>
+              <ol class="instructions">
+                <li>Hold down the <strong>Mode</strong> button to enter setup mode. On some fans, use the <strong>fan speed</strong> button.</li>
+                <li>Select your fan in Chrome’s Bluetooth list.</li>
+              </ol>
+            </div>
+            <div id="browser-help" hidden>
+              <p>For Bluetooth setup, open your link in <strong>Chrome on a Mac or Android device</strong> using HTTPS or localhost. Safari and iPhone browsers don’t support this step.</p>
+              <p>If your fan creates its own Wi-Fi network, you can use hotspot setup in any browser on Mac or Linux.</p>
+            </div>
+            <p id="device" class="connection" hidden></p>
+            <div data-status-slot></div>
+            <div class="actions" id="bluetooth-actions">
+              <button id="connect" disabled>
+                <svg aria-hidden="true"><use href="#bluetooth"/></svg>Choose fan
+              </button>
+              <button id="disconnect" class="secondary" hidden>Choose another fan</button>
+              <button id="continue-wifi" hidden>Continue</button>
+            </div>
+            <p id="hotspot-help">If your fan creates its own Wi‑Fi network during setup, use the hotspot method instead.</p>
+            <button id="hotspot" aria-describedby="hotspot-help" disabled>
+              <svg aria-hidden="true"><use href="#wifi"/></svg>Set up over the fan’s hotspot
+            </button>
+            <details class="help">
+              <summary>Which fans are supported?</summary>
+              <p>Bluetooth setup has been tested on the AP-1022K. It’s also worked on the Airmega 250S (02FWK), Airmega 300S and Mighty-S. Other models are experimental.</p>
+              <p>Fans that create their own Wi-Fi network, including the Airmega 250S (02F9R), use hotspot setup on Mac or Linux.</p>
+            </details>
+          </section>
+          <section id="panel-hotspot" aria-labelledby="title-hotspot" hidden>
+            <button id="back-hotspot" class="back">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back
+            </button>
+            <h2 id="title-hotspot" tabindex="-1">Hotspot setup</h2>
+            <p>Use a Mac or Linux computer to set up fans that create their own Wi-Fi network, like the Airmega 250S (02F9R).</p>
+            <ol class="instructions">
+              <li>Stay on your usual Wi-Fi and open <strong>Terminal</strong>. On a Mac, look in Applications → Utilities.</li>
+              <li>Paste this command and press Return.</li>
+            </ol>
+            <pre id="softap-command" tabindex="0"></pre>
+            <button id="copy-command">Copy command</button>
+            <div data-status-slot></div>
+            <p class="footnote">Keep this command private. It contains your setup link and expires at the same time.</p>
+            <ol class="instructions" start="3">
+              <li>When prompted, turn on the fan and enter setup mode. On the Airmega 250S, hold <strong>Filter Reset</strong> and <strong>Wi-Fi</strong> for 3 seconds until the Wi-Fi light blinks.</li>
+              <li>Join the fan’s hotspot. In Terminal, choose your home Wi-Fi network and enter its password.</li>
+              <li>Rejoin your home network when prompted. The script opens Home Assistant to finish setup.</li>
+            </ol>
+            <p class="footnote">The script sends your password directly to the fan over its hotspot. Home Assistant never receives it.</p>
+          </section>
+          <section id="panel-wifi" aria-labelledby="title-wifi" hidden>
+            <h2 id="title-wifi" tabindex="-1">Choose your Wi-Fi</h2>
+            <p>Use a 2.4 GHz network that can reach Home Assistant.</p>
+            <form id="wifi-form" novalidate>
+              <label for="network">Wi-Fi network</label>
+              <div class="network-row">
+                <select id="network" disabled></select>
+                <button id="scan" type="button" class="secondary" disabled>Scan again</button>
+              </div>
+              <div id="password-fields" hidden>
+                <label for="password">Wi-Fi password</label>
+                <input id="password" type="password" autocomplete="off" spellcheck="false" aria-describedby="password-help" disabled>
+                <label class="show"><input id="show-password" type="checkbox"> Show password</label>
+                <p id="password-help" class="footnote">Your password goes directly to the fan over Bluetooth. Home Assistant never receives it.</p>
+              </div>
+              <p id="open-network" class="footnote" hidden>This network doesn’t need a password.</p>
+              <div data-status-slot></div>
+              <div class="actions">
+                <button id="back-fan" type="button" class="secondary">Back</button>
+                <button id="review" type="submit" disabled>Continue</button>
+              </div>
+            </form>
+          </section>
+          <section id="panel-review" aria-labelledby="title-review" hidden>
+            <h2 id="title-review" tabindex="-1">Review settings</h2>
+            <p>Once your fan connects to Home Assistant, the Coway app can no longer control it.</p>
+            <dl class="review-summary">
+              <div><dt>Fan</dt><dd id="review-fan"></dd></div>
+              <div><dt>Wi-Fi network</dt><dd id="review-network"></dd></div>
+              <div><dt>Local server</dt><dd id="server"></dd></div>
+            </dl>
+            <p>Keep this tab open and stay near the fan until setup finishes.</p>
+            <div data-status-slot></div>
+            <div class="actions">
+              <button id="back-wifi" class="secondary">Back</button>
+              <button id="provision" disabled>Connect fan</button>
+            </div>
+          </section>
+          <section id="panel-connect" aria-labelledby="title-connect" hidden>
+            <h2 id="title-connect" tabindex="-1">Connecting your fan</h2>
+            <p id="connect-help">Keep this tab open and stay near the fan. This can take up to two minutes.</p>
+            <ol id="progress" class="progress" aria-label="Connection progress">
+              <li data-step="settings"><span class="dot"></span>Send settings to the fan</li>
+              <li data-step="wifi"><span class="dot"></span>Join your Wi-Fi network</li>
+              <li data-step="certificates"><span class="dot"></span>Get credentials from your server</li>
+              <li data-step="mqtt"><span class="dot"></span>Connect to your local server</li>
+            </ol>
+            <div id="success" hidden>
+              <p>Your fan reports a connection to your local server. Home Assistant will verify it and finish setup automatically.</p>
+              <p><a id="return-ha" referrerpolicy="no-referrer">Return to Home Assistant</a> if you aren’t redirected.</p>
+            </div>
+            <div data-status-slot></div>
+            <div id="retry-actions" class="actions" hidden><button id="retry">Review and retry</button></div>
+          </section>
+          <section id="panel-unavailable" aria-labelledby="title-unavailable" hidden>
+            <h2 id="title-unavailable" tabindex="-1">Start in Home Assistant</h2>
+            <div data-status-slot></div>
+            <p id="link-help">To pair your fan, open a setup link from Coway Local. Each link is valid for 15 minutes.</p>
+            <ol class="instructions">
+              <li>In Home Assistant, go to <strong>Settings</strong> → <strong>Devices &amp; services</strong>.</li>
+              <li>Open <strong>Coway Local</strong> and select <strong>Configure</strong>.</li>
+              <li>Choose <strong>Add or provision a fan</strong>.</li>
+            </ol>
+            <p>Leave the Home Assistant dialog open while you set up your fan in the new tab.</p>
+          </section>
+          <noscript>Enable JavaScript and reopen your setup link from Home Assistant to pair your fan.</noscript>
+          <div id="status" role="status" aria-live="polite" hidden></div>
+          <details id="diagnostics" class="diagnostics" hidden>
+            <summary>Connection details</summary>
+            <pre id="log" tabindex="0"></pre>
+          </details>
         </div>
-      </section>
-      <section id="panel-hotspot" aria-labelledby="title-hotspot" hidden>
-        <h2 id="title-hotspot" tabindex="-1">Set up over the fan’s hotspot</h2>
-        <p>A script on this computer sends your fan its settings over the hotspot the fan creates in setup mode. It
-          needs a Mac or Linux; Windows is not supported yet.</p>
-        <ol class="instructions">
-          <li>On your usual network, open Terminal. On a Mac it is in Applications → Utilities.</li>
-          <li>Paste this command and press Return:</li>
-        </ol>
-        <pre id="softap-command" class="command"></pre>
-        <div class="actions"><button id="copy-command">Copy command</button><button id="back-hotspot"
-            class="secondary">Back</button></div>
-        <ol class="instructions" start="3">
-          <li>When it asks, turn the fan on and put it in setup mode. On the Airmega 250S, hold Filter Reset and Wi-Fi
-            together for 3 seconds, until the Wi-Fi light blinks. Then join this computer to the fan’s hotspot.</li>
-          <li>Choose your Wi-Fi network and enter its password in the script.</li>
-          <li>When the fan has its settings, rejoin your usual network. The script opens Home Assistant, which finishes
-            setup.</li>
-        </ol>
-        <p class="footnote">The command contains this setup link, so it works only for the next few minutes and only
-          for your Home Assistant. Your Wi-Fi password is typed into the script and sent to the fan over its hotspot.
-          Home Assistant does not receive it.</p>
-        <div data-status-slot></div>
-      </section>
-      <section id="panel-wifi" aria-labelledby="title-wifi" hidden>
-        <p class="step-label">Step 2 of 4</p>
-        <h2 id="title-wifi" tabindex="-1">Choose your Wi-Fi</h2>
-        <p>Select a 2.4 GHz network that can reach your Home Assistant server.</p>
-        <form id="wifi-form" novalidate>
-          <label for="network">Wi-Fi network</label>
-          <div class="network-row"><select id="network" disabled>
-              <option value="">Scanning for networks…</option>
-            </select><button id="scan" type="button" class="secondary" disabled>Scan again</button></div>
-          <div id="password-fields">
-            <label for="password">Wi-Fi password</label>
-            <input id="password" type="password" autocomplete="off" spellcheck="false" aria-describedby="password-help"
-              disabled>
-            <label class="show"><input id="show-password" type="checkbox"> Show password</label>
-            <p id="password-help" class="footnote">Sent directly to the fan over Bluetooth. Home Assistant does not
-              receive your Wi-Fi password.</p>
-          </div>
-          <p id="open-network" class="footnote" hidden>This network does not require a password.</p>
-          <div data-status-slot></div>
-          <div class="actions"><button id="review" type="submit" disabled>Continue</button><button id="back-fan"
-              type="button" class="secondary">Back</button></div>
-        </form>
-      </section>
-      <section id="panel-review" aria-labelledby="title-review" hidden>
-        <p class="step-label">Step 3 of 4</p>
-        <h2 id="title-review" tabindex="-1">Ready to connect?</h2>
-        <p>Your fan will use this Wi-Fi network to connect directly to your local server.</p>
-        <dl class="review-summary">
-          <div>
-            <dt>Fan</dt>
-            <dd id="review-fan"></dd>
-          </div>
-          <div>
-            <dt>Wi-Fi network</dt>
-            <dd id="review-network"></dd>
-          </div>
-          <div>
-            <dt>Local server</dt>
-            <dd id="server"></dd>
-          </div>
-        </dl>
-        <p>Keep this tab open and stay near the fan until setup finishes.</p>
-        <div data-status-slot></div>
-        <div class="actions"><button id="provision" disabled>Connect fan</button><button id="back-wifi"
-            class="secondary">Back</button></div>
-      </section>
-      <section id="panel-connect" aria-labelledby="title-connect" hidden>
-        <p class="step-label">Step 4 of 4</p>
-        <h2 id="title-connect" tabindex="-1">Connecting your fan</h2>
-        <p id="connect-help">Keep this tab open and stay near the fan. This can take up to two minutes.</p>
-        <ol id="progress" class="progress" aria-label="Connection progress">
-          <li data-step="settings"><span class="dot"></span><span>Send settings to the fan</span></li>
-          <li data-step="wifi"><span class="dot"></span><span>Join your Wi-Fi network</span></li>
-          <li data-step="certificates"><span class="dot"></span><span>Get credentials from your server</span></li>
-          <li data-step="mqtt"><span class="dot"></span><span>Connect to your local server</span></li>
-        </ol>
-        <div id="success" hidden>
-          <div class="success-icon" aria-hidden="true">✓</div>
-          <p>Your fan reports a connection to your local server. Home Assistant will verify it and finish setup
-            automatically.</p>
-          <p><a id="return-ha" referrerpolicy="no-referrer">Return to Home Assistant</a> if you aren’t redirected.</p>
-        </div>
-        <div data-status-slot></div>
-        <div id="retry-actions" class="actions" hidden><button id="retry">Review and retry</button></div>
-      </section>
-      <section id="panel-unavailable" aria-labelledby="title-unavailable" hidden>
-        <h2 id="title-unavailable" tabindex="-1">Setup is not ready</h2>
-        <div data-status-slot></div>
-      </section>
-      <div id="status" role="status" aria-live="polite" hidden></div>
-      <details id="diagnostics" class="diagnostics" hidden>
-        <summary>Connection details</summary>
-        <pre id="log" aria-live="off"></pre>
-      </details>
+        <footer>
+          <span class="environment">
+            <svg aria-hidden="true"><use href="#bluetooth"/></svg><span id="environment">Checking browser…</span>
+          </span>
+          <span class="expiry">
+            <svg aria-hidden="true"><use href="#clock"/></svg><span id="expiry"></span>
+          </span>
+          <span class="version">Coway Local 0.6.0</span>
+        </footer>
+      </div>
     </div>
-    <p id="expiry" class="expiry"></p>
-    <footer>Coway Local 0.6.0 · The browser is only needed for setup.</footer>
   </main>
-  <script type="module" src="./app.mjs?v=0.6.0"></script>
+  <script type="module" src="./app.mjs?v=0.6.0-1"></script>
 </body>
 
 </html>
