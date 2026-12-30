@@ -53,6 +53,11 @@ cloud, then 2, 5 and 0 on later attempts. These match `STATUS` in
 The setup page's Bluetooth path waits for 72, which these fans never sent.
 `web/v1/softap.sh` accepts any code with field 2 set to 1.
 
+The EU Mighty-S (AP-1512HHS, `02FMF`) in [issue 9](https://github.com/scottjg/coway-local/issues/9)
+used the same hotspot address and ports. Its owner held **Filter Reset** and
+**Wi-Fi** for more than 3 seconds until the fan chimed. It answered `P001`
+with 72 and `P002` with 0, then connected in about 25 seconds.
+
 ## Enrollment with Coway Local
 
 With the settings delivered, a `02F9R` fan downloads the CA from `caUrl` and

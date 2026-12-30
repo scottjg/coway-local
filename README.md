@@ -10,7 +10,7 @@ This is experimental. It implements the protocol observed on one AP-1022K, and t
 
 ## What you get
 
-- **Fan:** power, three manual speeds, smart and sleep modes.
+- **Fan:** power, three manual speeds, smart mode, and either sleep or Eco.
 - **Settings:** panel light, timer, smart-mode sensitivity, pre-filter cleaning cycle.
 - **Sensors:** PM2.5 or PM10, ambient light, air quality level, pre-filter remaining, MAX2 filter remaining, filter alerts, cover open.
 - **Status:** a connection sensor, a refresh button, and a last-seen timestamp (disabled by default).
@@ -62,7 +62,7 @@ Some fans have no Bluetooth setup: in setup mode they create a Wi-Fi hotspot of 
 
 1. Open **Coway Local → Configure → Add or provision a fan** as above, and on the setup page choose **Set up over the fan’s hotspot**. Any browser will do.
 2. On your usual network, paste the command the page shows into a terminal. It runs [`softap.sh`](web/v1/softap.sh), which needs only bash, `openssl` and `curl`.
-3. When it asks, turn the fan on and put it in setup mode. On the Airmega 250S, hold **Filter Reset** and **Wi-Fi** together for 3 seconds, until the Wi-Fi light blinks. Join the computer to the fan’s hotspot.
+3. When it asks, turn the fan on and put it in setup mode. On the Airmega 250S, hold **Filter Reset** and **Wi-Fi** together for 3 seconds, until the Wi-Fi light blinks. On the EU Mighty-S (`02FMF`), hold the same buttons for more than 3 seconds until it chimes. Join the computer to the fan’s hotspot.
 4. Choose your Wi-Fi network and enter its password. The script sends the fan the same settings the Bluetooth page would.
 5. Rejoin your usual network. The script opens Home Assistant, which waits for the fan to connect.
 
@@ -141,11 +141,13 @@ On all three, sensors and reconnecting after a Home Assistant restart work, and 
 
 An Airmega 300S and a Mighty-S were set up by a user over Bluetooth on Home Assistant Core 2026.12.1 ([issue 6](https://github.com/scottjg/coway-local/issues/6)). Power, timer, sensitivity and the filter readings worked. Their diagnostics showed that they report PM10 and an air quality level, with no PM2.5 or ambient light, and that their panel light is only on or off. The entities for those were written from that data and have not been tried on the fans.
 
+An EU Mighty-S (AP-1512HHS, `02FMF`, MCU `V1.0.0.1`, Wi-Fi `000013`) worked over its hotspot with a standalone copy of the server ([issue 9](https://github.com/scottjg/coway-local/issues/9)). The owner confirmed power, speeds 1–3, smart mode, Eco (`A1011.0002 = 6`), panel light, PM10, air quality level and reconnects. The fan did not confirm sleep.
+
 Not tested: other models, other firmware, and Home Assistant Container networking.
 
 Other models may get through Bluetooth setup, because the picker accepts any device that advertises like a Coway fan in setup mode ([how discovery works](BLE_DISCOVERY.md)). That does not make them compatible: the controls use the AP-1022K’s mappings.
 
-Not implemented: modes other than smart and sleep, air-quality metrics other than PM2.5 and PM10, and firmware updates.
+Not implemented: modes other than smart, sleep and Eco, air-quality metrics other than PM2.5 and PM10, and firmware updates.
 
 ### Panel light
 
@@ -171,7 +173,9 @@ The measurements come from the fan’s periodic `A1020` reports. The level, aler
 | MAX2 filter alert | `A1010.0019` | On when the filter is due for replacement |
 | Cover, Second cover | `A1010.0021`, `A1010.0022` | On when the cover is open |
 
-PM2.5, PM10, the level, the alerts and the covers are named in the code tables of [Coway’s web app](https://iocare2.coway.com/), in its static scripts. The pre-filter alert was seen on with the pre-filter at 0% remaining; the MAX2 alert and the covers have not been seen on. The light and filter mappings agree with [PyCoway’s sensor codes](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/constants.py) and [filter conversion](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/devices/parser.py). The filter percentages have not been compared side by side with the Coway app.
+PM2.5, PM10, the level, the alerts and the covers are named in the code tables of [Coway’s web app](https://iocare2.coway.com/), in its static scripts. The pre-filter alert was seen on with the pre-filter at 0% remaining; the MAX2 alert and the covers have not been seen on. The standard light and filter mappings agree with [PyCoway’s sensor codes](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/constants.py) and [filter conversion](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/devices/parser.py).
+
+**EU Mighty-S exception (experimental).** A fan reporting PM10 and `A1020.0012` and `A1020.0013` without `A1020.0011` gets Eco in place of sleep. The integration treats those slots as pre-filter and MAX2 respectively. This matches the owner's earlier cloud readings (69% and 37%). A report before and after cleaning and resetting just the pre-filter would help verify the assignment. Both alert values were zero, so the alert mapping is still unverified on this model.
 
 A sensor shows “unknown” until the fan’s first report after connecting, and when the fan reports a value that is out of range.
 

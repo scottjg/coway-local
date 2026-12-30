@@ -145,6 +145,13 @@ class LocalService:
         seen = {attribute[:5] for attribute in reported}
         return False if kinds <= seen else None
 
+    def has_mighty_s_eu_layout(self, serial):
+        """Match the PM10 and filter slots seen on the 02FMF in issue #9."""
+        reported = self.devices.get(serial, {}).get("reported", ())
+        return "A1020.0011" not in reported and all(
+            key in reported for key in ("A1020.0002", "A1020.0012", "A1020.0013")
+        )
+
     def light_type(self, serial):
         """ "levels", "on_off", or None while the fan's reports have not settled it."""
         chosen = self.devices.get(serial, {}).get("light_type")
