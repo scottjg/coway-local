@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {decodeSetup, encodeSetup, readIdentity, requestFan, softapCommand, validateBundle, wifiConfig} from '../web/v1/bootstrap.mjs';
+import {decodeSetup, encodeSetup, readIdentity, requestFan, softapCommand, powershellCommand, validateBundle, wifiConfig} from '../web/v1/bootstrap.mjs';
 import {p001, p002, utf8, hex, fragments, Reassembler, decodeProto, localSerial} from '../web/v1/protocol.mjs';
 
 const now = 1800000000000;
@@ -194,6 +194,9 @@ test('the hotspot command carries a setup link that decodes to the same bundle',
   assert.deepEqual(decodeSetup('#' + setup, now), validateBundle(bundle, now));
   assert.equal(softapCommand(bundle, 'https://scottjg.github.io/coway-local/v1/softap.sh', now),
     `curl -fsSL 'https://scottjg.github.io/coway-local/v1/softap.sh' | bash -s -- '${setup}'`);
+  assert.equal(powershellCommand(bundle, now),
+    `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\\softap.ps1 '${setup}'`);
+  assert.throws(() => powershellCommand({...bundle, expiresAt: now - 1}, now), /expired/);
   assert.throws(() => softapCommand(bundle, 'http://example.com/softap.sh', now), /HTTPS/);
   assert.throws(() => softapCommand({...bundle, expiresAt: now - 1}, 'https://example.com/softap.sh', now), /expired/);
 });

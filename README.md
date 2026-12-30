@@ -21,7 +21,7 @@ A fan gets the sensors and alerts it actually reports, so the list differs by mo
 
 - Home Assistant Core **2026.10.2** or newer.
 - A fixed LAN address for Home Assistant. Reserve it in your router: the address is written into the fan, and the fan must be set up again if it changes.
-- **Chrome on a Mac or Android device** within Bluetooth range of the fan, for the one-time setup. Safari and iPhone browsers do not work.
+- **For Bluetooth setup**, Chrome on a Mac or Android device within Bluetooth range of the fan. **For hotspot setup**, a Wi-Fi computer running macOS, Linux or Windows.
 - A 2.4 GHz Wi-Fi network for the fan.
 
 ## Install
@@ -58,10 +58,12 @@ The Wi-Fi password is typed into the setup page and sent to the fan over Bluetoo
 
 ### Fans that set up over their own hotspot
 
-Some fans have no Bluetooth setup: in setup mode they create a Wi-Fi hotspot of their own, which the Coway app asks you to join. The Airmega 250S with product code `02F9R` is one. These need a Mac or Linux computer; Windows is not supported yet.
+Use this method if the Coway app asks you to join the fan’s Wi-Fi network. This worked for the Airmega 250S (`02F9R`) and EU Mighty-S (`02FMF`).
 
 1. Open **Coway Local → Configure → Add or provision a fan** as above, and on the setup page choose **Set up over the fan’s hotspot**. Any browser will do.
-2. On your usual network, paste the command the page shows into a terminal. It runs [`softap.sh`](web/v1/softap.sh), which needs only bash, `openssl` and `curl`.
+2. Stay on your usual network, choose your operating system and run the command shown.
+   - **Mac or Linux** — Paste it into Terminal. [`softap.sh`](web/v1/softap.sh) needs bash, `openssl` and `curl`.
+   - **Windows (experimental)** — Download [`softap.ps1`](web/v1/softap.ps1) from the setup page to a local folder. Review it, then right-click the file and select **Properties → Unblock** if shown. Open Windows PowerShell in that folder and paste the command. It uses the built-in Windows PowerShell 5.1. The owner in [issue 9](https://github.com/scottjg/coway-local/issues/9) used a custom version on Windows 11. The version here has been tested with a simulated fan.
 3. When it asks, turn the fan on and put it in setup mode. On the Airmega 250S, hold **Filter Reset** and **Wi-Fi** together for 3 seconds, until the Wi-Fi light blinks. On the EU Mighty-S (`02FMF`), hold the same buttons for more than 3 seconds until it chimes. Join the computer to the fan’s hotspot.
 4. Choose your Wi-Fi network and enter its password. The script sends the fan the same settings the Bluetooth page would.
 5. Rejoin your usual network. The script opens Home Assistant, which waits for the fan to connect.
@@ -186,11 +188,11 @@ python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 .venv/bin/pytest -q
 .venv/bin/ruff check .
-node --test tests/web.test.mjs
+node --test tests/web.test.mjs tests/softap.test.mjs
 .venv/bin/python scripts/package.py
 ```
 
-The Python tests run the service and a real Home Assistant instance against loopback HTTP, TLS, and MQTT sockets with temporary credentials. No test needs a fan.
+The Python tests run the service and a real Home Assistant instance against loopback HTTP, TLS, and MQTT sockets with temporary credentials. No test needs a fan. The hotspot tests use Windows PowerShell on Windows and bash elsewhere. To test PowerShell on a Mac or Linux computer, run `COWAY_POWERSHELL=pwsh node --test tests/softap.test.mjs`.
 
 To try the setup wizard with a simulated fan, run `python tests/browser/serve.py` and open `http://localhost:18765/preview`.
 

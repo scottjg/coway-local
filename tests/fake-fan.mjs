@@ -1,15 +1,15 @@
-// A stand-in for a Coway fan in hotspot setup mode, for testing web/v1/softap.sh
+// A stand-in for a Coway fan in hotspot setup mode, for testing the hotspot helpers
 // without one. Listens on 127.0.0.1:5001 (Wi-Fi scan) and :5040 (P001/P002),
 // replies as a real 02F9R fan did, and prints the settings it decrypts as one
 // line of JSON. tests/softap.test.mjs runs it.
 //
-// Usage: node tests/fake-fan.mjs MAC
+// Usage: node tests/fake-fan.mjs MAC [61|72]
 import { createDecipheriv } from 'node:crypto';
 import net from 'node:net';
 import { canonicalMac, decodeProto, FIELDS, text } from '../web/v1/protocol.mjs';
 
 const mac = canonicalMac(process.argv[2] ?? '');
-if (!/^[0-9A-F]{12}$/.test(mac)) { console.error('Usage: node tests/fake-fan.mjs MAC'); process.exit(1); }
+if (!/^[0-9A-F]{12}$/.test(mac)) { console.error('Usage: node tests/fake-fan.mjs MAC [61|72]'); process.exit(1); }
 
 function scanEntry(index, ssid, bssid, rssi, security, channel) {
   const entry = Buffer.alloc(48);
@@ -36,6 +36,8 @@ net.createServer(socket => {
   });
 }).listen(5001, '127.0.0.1');
 
+// Successful P001 replies from the 250S and the EU Mighty-S.
+const status = process.argv[3] === '72' ? 72 : 61;
 net.createServer(socket => {
   let key, buffer = '', idle;
   socket.on('data', data => {
@@ -45,7 +47,7 @@ net.createServer(socket => {
       if (buffer.startsWith('P001')) {
         key = Buffer.from(text.decode(decodeProto(Buffer.from(buffer.slice(4), 'latin1'))[2]), 'base64');
         console.log(`P001: ${key.length}-byte key`);
-        socket.write(Buffer.from([0x08, 0x01, 0x10, 0x01, 0x18, 0x3d]));
+        socket.write(Buffer.from([0x08, 0x01, 0x10, 0x01, 0x18, status]));
       } else if (buffer.startsWith('P002') && key) {
         const raw = Buffer.from(buffer.slice(4), 'base64');
         const decipher = createDecipheriv('aes-256-cbc', Buffer.concat([key, Buffer.from(mac)]), raw.subarray(0, 16));

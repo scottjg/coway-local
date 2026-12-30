@@ -1,5 +1,5 @@
 import { bytes, uuid, p001, p002, randomLetters, fragments, Reassembler, decodeProto, parseScan, STATUS, FAILURE_CODES, BROKER_RETRY } from './protocol.mjs?v=0.6.0';
-import { decodeSetup, readIdentity, requestFan, softapCommand, wifiConfig } from './bootstrap.mjs?v=0.6.0';
+import { decodeSetup, readIdentity, requestFan, softapCommand, powershellCommand, wifiConfig } from './bootstrap.mjs?v=0.6.0-2';
 
 // Strip the fragment before any Bluetooth interaction; do not persist it.
 let setupFragment = location.hash;
@@ -276,23 +276,36 @@ $('disconnect').addEventListener('click', () => {
   showStage('fan');
 });
 $('back-fan').addEventListener('click', () => showStage('fan'));
+const platform = $('hotspot-platform');
+if (/Windows/i.test(navigator.userAgent)) platform.value = 'windows';
+function showCommand() {
+  const windows = platform.value === 'windows';
+  $('unix-setup').hidden = windows;
+  $('windows-setup').hidden = !windows;
+  status();
+  $('softap-command').textContent = windows
+    ? powershellCommand(saved)
+    : softapCommand(saved, new URL('softap.sh', location.href).href);
+}
+platform.addEventListener('change', () => {
+  if (ensureLink()) showCommand();
+});
 $('hotspot').addEventListener('click', () => {
   if (busy || !ensureLink()) return;
   releaseConnection(); phase = 'idle';
-  try {
-    $('softap-command').textContent = softapCommand(saved, new URL('softap.sh', location.href).href);
-  } catch (error) { fail(error); return; }
+  try { showCommand(); } catch (error) { fail(error); return; }
   log('Showing the hotspot setup command; this page sends nothing to the fan.');
   showStage('hotspot');
 });
 $('copy-command').addEventListener('click', async () => {
   if (!ensureLink()) return;
+  const terminal = platform.value === 'windows' ? 'PowerShell' : 'Terminal';
   try {
     await navigator.clipboard.writeText($('softap-command').textContent);
-    status('Copied. Paste it into Terminal.');
+    status(`Copied. Paste it into ${terminal}.`);
   } catch {
     getSelection().selectAllChildren($('softap-command'));
-    status('Copy the selected command, then paste it into Terminal.');
+    status(`Copy the selected command, then paste it into ${terminal}.`);
   }
 });
 $('back-hotspot').addEventListener('click', () => showStage('fan'));

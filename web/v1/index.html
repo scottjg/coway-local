@@ -55,7 +55,7 @@
             </div>
             <div id="browser-help" hidden>
               <p>For Bluetooth setup, open your link in <strong>Chrome on a Mac or Android device</strong> using HTTPS or localhost. Safari and iPhone browsers don’t support this step.</p>
-              <p>If your fan creates its own Wi-Fi network, you can use hotspot setup in any browser on Mac or Linux.</p>
+              <p>If your fan creates its own Wi-Fi network, you can use hotspot setup in any browser on Mac, Linux or Windows.</p>
             </div>
             <p id="device" class="connection" hidden></p>
             <div data-status-slot></div>
@@ -73,7 +73,7 @@
             <details class="help">
               <summary>Which fans are supported?</summary>
               <p>Bluetooth setup has been tested on the AP-1022K. It’s also worked on the Airmega 250S (02FWK), Airmega 300S and Mighty-S. Other models are experimental.</p>
-              <p>Fans that create their own Wi-Fi network, including the Airmega 250S (02F9R), use hotspot setup on Mac or Linux.</p>
+              <p>Fans that create their own Wi-Fi network, including the Airmega 250S (02F9R) and EU Mighty-S (02FMF), use hotspot setup.</p>
             </details>
           </section>
           <section id="panel-hotspot" aria-labelledby="title-hotspot" hidden>
@@ -81,10 +81,15 @@
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back
             </button>
             <h2 id="title-hotspot" tabindex="-1">Hotspot setup</h2>
-            <p>Use a Mac or Linux computer to set up fans that create their own Wi-Fi network, like the Airmega 250S (02F9R).</p>
+            <label for="hotspot-platform">Which computer are you using?</label>
+            <select id="hotspot-platform">
+              <option value="unix">Mac or Linux</option>
+              <option value="windows">Windows (experimental)</option>
+            </select>
             <ol class="instructions">
-              <li>Stay on your usual Wi-Fi and open <strong>Terminal</strong>. On a Mac, look in Applications → Utilities.</li>
-              <li>Paste this command and press Return.</li>
+              <li id="unix-setup">Stay on your usual Wi-Fi and open <strong>Terminal</strong>. On a Mac, look in Applications → Utilities.</li>
+              <li id="windows-setup" hidden>On your usual Wi-Fi, <a href="./softap.ps1" download>download softap.ps1</a> to a local folder. Review it, then right-click the file and choose <strong>Properties → Unblock</strong> if shown. Open <strong>PowerShell</strong> in that folder.</li>
+              <li>Paste this command and press Enter.</li>
             </ol>
             <pre id="softap-command" tabindex="0"></pre>
             <button id="copy-command">Copy command</button>
@@ -92,7 +97,7 @@
             <p class="footnote">Keep this command private. It contains your setup link and expires at the same time.</p>
             <ol class="instructions" start="3">
               <li>When prompted, turn on the fan and enter setup mode. On the Airmega 250S, hold <strong>Filter Reset</strong> and <strong>Wi-Fi</strong> for 3 seconds until the Wi-Fi light blinks. On the EU Mighty-S (02FMF), hold the same buttons for more than 3 seconds until it chimes.</li>
-              <li>Join the fan’s hotspot. In Terminal, choose your home Wi-Fi network and enter its password.</li>
+              <li>Join the fan’s hotspot. Choose your home Wi-Fi network and enter its password.</li>
               <li>Rejoin your home network when prompted. The script opens Home Assistant to finish setup.</li>
             </ol>
             <p class="footnote">The script sends your password directly to the fan over its hotspot. Home Assistant never receives it.</p>
@@ -181,7 +186,7 @@
       </div>
     </div>
   </main>
-  <script type="module" src="./app.mjs?v=0.6.0-1"></script>
+  <script type="module" src="./app.mjs?v=0.6.0-2"></script>
 </body>
 
 </html>

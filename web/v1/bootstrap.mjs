@@ -142,3 +142,8 @@ export function softapCommand(bundle, scriptUrl, now = Date.now()) {
   if (/['\s\\]/.test(url.href)) throw new Error('Invalid setup script address.');
   return `curl -fsSL '${url.href}' | bash -s -- '${setup}'`;
 }
+
+// Windows users download and review the script before running it locally.
+export function powershellCommand(bundle, now = Date.now()) {
+  return `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\\softap.ps1 '${encodeSetup(bundle, now)}'`;
+}
