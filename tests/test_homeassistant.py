@@ -367,6 +367,69 @@ async def test_server_settings_form_accepts_the_advanced_section(ha):
     assert saved["data"] == asdict(ha.service.config)
 
 
+@pytest.mark.parametrize("api", ["A1010", "A1012"])
+async def test_eco_is_learned_from_the_fan_and_survives_reload(ha, ha_fan, api):
+    """The Mighty-S in #12 reports Eco from the panel or in a status reply."""
+    hass = ha.hass
+    entity = "fan.test_fan"
+
+    def presets():
+        return hass.states.get(entity).attributes["preset_modes"]
+
+    assert presets() == ["manual", "smart", "sleep"]
+    # The initial status already included 0002. No filter report is required.
+    ha_fan.settings["0002"] = 6
+    await asyncio.to_thread(ha_fan.report, {f"{api}.0002": 6}, api)
+    await eventually(lambda: presets() == ["manual", "smart", "eco"])
+    assert hass.states.get(entity).attributes["preset_mode"] == "eco"
+
+    await hass.services.async_call(
+        "fan", "set_preset_mode", {"entity_id": entity, "preset_mode": "smart"}, blocking=True
+    )
+    assert hass.states.get(entity).attributes["preset_mode"] == "smart"
+    assert presets() == ["manual", "smart", "eco"]
+
+    await asyncio.to_thread(ha_fan.close)
+    await hass.config_entries.async_reload(ha.entry.entry_id)
+    await hass.async_block_till_done()
+    await asyncio.to_thread(ha_fan.open)
+    await eventually(lambda: hass.states.get(entity).attributes.get("preset_mode") == "smart")
+    assert presets() == ["manual", "smart", "eco"]
+    await hass.services.async_call(
+        "fan", "set_preset_mode", {"entity_id": entity, "preset_mode": "eco"}, blocking=True
+    )
+    assert ha_fan.settings["0002"] == 6
+    assert hass.states.get(entity).attributes["preset_mode"] == "eco"
+
+
+async def test_mighty_s_eu_filter_slots_do_not_enable_eco(ha, ha_fan):
+    """Replay the AP-1512HHS (02FMF) measurements in issue #9 across updates."""
+    hass = ha.hass
+    entity = "fan.test_fan"
+    pre = "sensor.test_fan_pre_filter_remaining"
+    max2 = "sensor.test_fan_max2_filter_remaining"
+
+    def state(entity_id):
+        return getattr(hass.states.get(entity_id), "state", None)
+
+    await asyncio.to_thread(ha_fan.report, {"A1020.0002": 1, "A1020.0012": 31})
+    await eventually(lambda: state(max2) == "69")
+    assert hass.states.get(entity).attributes["preset_modes"] == ["manual", "smart", "sleep"]
+
+    await asyncio.to_thread(ha_fan.report, {"A1020.0013": 63})
+    await eventually(lambda: state(pre) == "69" and state(max2) == "37")
+    assert hass.states.get(entity).attributes["preset_modes"] == ["manual", "smart", "sleep"]
+
+    await asyncio.to_thread(ha_fan.report, {"A1020.0012": 32})
+    await eventually(lambda: state(pre) == "68")
+    assert state(max2) == "37"
+
+    # A fan with all three slots must retain the standard assignments.
+    await asyncio.to_thread(ha_fan.report, {"A1020.0011": 0})
+    await eventually(lambda: state(pre) == "100" and state(max2) == "68")
+    assert hass.states.get(entity).attributes["preset_modes"] == ["manual", "smart", "sleep"]
+
+
 async def test_fan_without_pm25_or_light_sensor_gets_its_own_entities(ha):
     """The attributes an Airmega 300S reports: PM10, a dust level, alerts, two covers."""
     hass, service = ha.hass, ha.service

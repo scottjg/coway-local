@@ -1,14 +1,17 @@
-// Runs web/v1/softap.sh against tests/fake-fan.mjs, and checks the fan
+// Runs the hotspot helper against tests/fake-fan.mjs, and checks the fan
 // receives what the setup page's wifiConfig sends for the same choices.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { encodeSetup, softapCommand, wifiConfig } from '../web/v1/bootstrap.mjs';
+import { encodeSetup, powershellCommand, softapCommand, wifiConfig } from '../web/v1/bootstrap.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../web/v1/softap.sh', import.meta.url));
 const FAKE_FAN = fileURLToPath(new URL('./fake-fan.mjs', import.meta.url));
+const POWERSHELL = process.env.COWAY_POWERSHELL || (process.platform === 'win32' && 'powershell.exe');
+const STATUS = POWERSHELL ? 72 : 61;
+const PS_INPUT = fileURLToPath(new URL('./softap-input.ps1', import.meta.url));
 const MAC = '8472076294F3';
 
 const bundle = {
@@ -23,23 +26,28 @@ const link = value => 'https://example.github.io/coway-local/v1/#setup='
   + Buffer.from(JSON.stringify(value)).toString('base64url');
 // The argument the setup page's command passes.
 const commandSetup = () => {
+  if (POWERSHELL) return powershellCommand(bundle).match(/softap\.ps1 '([^']+)'$/)[1];
   const command = softapCommand(bundle, 'https://example.github.io/coway-local/v1/softap.sh');
   return command.match(/bash -s -- '([^']+)'$/)[1];
 };
 
 function run(args, input, env = {}) {
-  const child = spawn('bash', [SCRIPT, '--host', '127.0.0.1', '--mac', MAC, '--no-open', ...args],
-    { env: { ...process.env, ...env } });
+  const child = POWERSHELL
+    ? spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-File', PS_INPUT,
+      '-FanHost', '127.0.0.1', '-Mac', MAC, '-NoOpen', ...args.map(a => a === '--name' ? '-Name' : a)])
+    : spawn('bash', [SCRIPT, '--host', '127.0.0.1', '--mac', MAC, '--no-open', ...args],
+      { env: { ...process.env, ...env } });
   let stdout = '', stderr = '';
   child.stdout.on('data', d => { stdout += d; });
   child.stderr.on('data', d => { stderr += d; });
+  if (POWERSHELL && env.COWAY_WIFI_PASSWORD) input += env.COWAY_WIFI_PASSWORD + '\n';
   child.stdin.end(input);
-  return once(child, 'exit').then(([code]) => ({ code, stdout, stderr }));
+  return once(child, 'close').then(([code]) => ({ code, stdout, stderr }));
 }
 
 let fan, fanOutput = '';
 test.before(async () => {
-  fan = spawn(process.execPath, [FAKE_FAN, MAC]);
+  fan = spawn(process.execPath, [FAKE_FAN, MAC, String(STATUS)]);
   fan.stdout.on('data', d => { fanOutput += d; });
   while (!fanOutput.includes('listening')) await once(fan.stdout, 'data');
 });
@@ -63,7 +71,9 @@ const expected = (network, password, name) => Object.fromEntries(Object.entries(
 test('sends the setup page settings for a secured network, strongest first', async () => {
   assert.equal(commandSetup(), encodeSetup(bundle));
   const { fields, stdout } = await provisioned([commandSetup()], '\n\n', { COWAY_WIFI_PASSWORD: 'hunter2-pass' });
-  assert.match(stdout, /Setup key: cmd 1, ok 1, code 61/);
+  assert.ok(stdout.includes(`Setup key: cmd 1, ok 1, code ${STATUS}`));
+  assert.doesNotMatch(stdout, /hunter2-pass/);
+  assert.ok(stdout.includes(bundle.returnUrl));
   assert.deepEqual(fields, expected({ ssid: 'home-2.4', bssid: '0A0000000001', channel: 6, security: 4 }, 'hunter2-pass', 'Coway 6294F3'));
 });
 
@@ -88,6 +98,9 @@ test('refuses links the setup page would refuse', async () => {
     [{ ...bundle, caUrl: 'http://example.com:8080/ca.pem' }, /local server address/],
     [{ ...bundle, certSvrUrl: 'https://192.0.2.2:9443/n' }, /local server address/],
     [{ ...bundle, returnUrl: 'http://homeassistant.local:8123/elsewhere' }, /return address/],
+    [{ ...bundle, returnUrl: bundle.returnUrl.replace('http:', 'file:') }, /return address/],
+    [{ ...bundle, returnUrl: bundle.returnUrl + '&other=1' }, /return address/],
+    [{ ...bundle, certSvrUrl: 'https://192.0.2.1:8080/n' }, /local server address/],
     [{ ...bundle, certToken: 'short' }, /invalid setup link/],
   ]) {
     const { code, stderr } = await run([link(value)], '');

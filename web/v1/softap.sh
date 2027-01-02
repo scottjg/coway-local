@@ -358,7 +358,7 @@ provision() {
   printf '%s' "$p001" >&3
   read_status 3 'waiting for the fan to accept the setup key'
   printf 'Setup key: cmd %s, ok %s, code %s\n' "$STATUS_CMD" "$STATUS_OK" "$STATUS_CODE"
-  # The code varies; a 02F9R has answered 61, 2, 5 and 0.
+  # A 02F9R has answered 61, 2, 5 and 0. A 02FMF answered 72.
   [[ $STATUS_CMD == 1 && $STATUS_OK == 1 ]] || fail 'the fan rejected the setup key'
   printf 'P002%s' "$p002" >&3
   read_status 3 'waiting for the fan to accept the settings'
@@ -417,8 +417,9 @@ main() {
 
   read_setup "$link"
   printf 'Home Assistant: %s; the setup link expires in %d minutes.\n' "$HA_HOST" $(( (EXPIRES_AT / 1000 - $(date +%s)) / 60 ))
-  printf '\nPut the fan in Wi-Fi setup mode. On the Airmega 250S, turn it on, then hold\n'
-  printf 'Filter Reset and Wi-Fi together for 3 seconds, until the Wi-Fi light blinks.\n'
+  printf '\nTurn on the fan and enter Wi-Fi setup mode. Hold Filter Reset and Wi-Fi\n'
+  printf 'for 3 seconds until the Wi-Fi light blinks (250S), or more than 3 seconds\n'
+  printf 'until the fan chimes (EU Mighty-S 02FMF).\n'
   ask "Then join this computer to the fan's Wi-Fi hotspot and press Return: "
 
   printf 'Asking the fan at %s for nearby networks...' "$host"

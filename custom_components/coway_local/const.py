@@ -15,7 +15,7 @@ CIPHERS = "AES128-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384
 # Each entry is (request API, attribute suffix, user-visible value -> wire value).
 SETTINGS = {
     "power": ("A1011", "0001", {"off": 0, "on": 1}),
-    "mode": ("A1011", "0002", {"smart": 1, "sleep": 2}),
+    "mode": ("A1011", "0002", {"smart": 1, "sleep": 2, "eco": 6}),
     "speed": ("A1011", "0003", {"1": 1, "2": 2, "3": 3}),
     "lighting": ("A1011", "0007", {"1": 1, "2": 2, "3": 3, "4": 0}),
     # Fans whose panel light is only on or off take the same attribute.

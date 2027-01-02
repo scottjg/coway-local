@@ -12,6 +12,7 @@ from homeassistant.const import LIGHT_LUX, PERCENTAGE, UnitOfDensity
 from homeassistant.helpers.entity import EntityCategory
 
 from .entity import CowayEntity, setup_devices
+from .telemetry import ATTRIBUTES, MIGHTY_S_EU_ATTRIBUTES
 
 SENSORS = (
     SensorEntityDescription(
@@ -52,17 +53,15 @@ SENSORS = (
 )
 
 
-# The A1020 attribute behind each measurement; a fan gets only those it reports.
-ATTRIBUTES = {
-    "pm25": "A1020.0001",
-    "pm10": "A1020.0002",
-    "illuminance": "A1020.0007",
-    "prefilter_remaining": "A1020.0011",
-    "max2_remaining": "A1020.0012",
-}
 # A fan reports its air quality level under one of these settings: 000E on the
 # Airmega 300S and Mighty-S, 002F (the level by PM2.5) on the AP-1022K.
 AIR_QUALITY_LEVEL = ("000E", "002F")
+
+
+def measurement_attribute(service, serial, key):
+    if service.has_mighty_s_eu_layout(serial):
+        return MIGHTY_S_EU_ATTRIBUTES[key]
+    return ATTRIBUTES[key]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -70,7 +69,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         for description in SENSORS:
             yield (
                 description.key,
-                service.reports(serial, ATTRIBUTES[description.key]),
+                service.reports(serial, measurement_attribute(service, serial, description.key)),
                 lambda description=description: Measurement(service, serial, description),
             )
         yield (
@@ -91,7 +90,10 @@ class Measurement(CowayEntity, SensorEntity):
     @property
     def native_value(self):
         state = self.state_data
-        return state.telemetry.get(self.entity_description.key) if state else None
+        if not state:
+            return None
+        attribute = measurement_attribute(self.service, self.serial, self.entity_description.key)
+        return state.telemetry.get(attribute)
 
 
 class AirQualityLevel(CowayEntity, SensorEntity):

@@ -1,4 +1,4 @@
-"""Power, three manual speeds, smart mode and sleep mode."""
+"""Power, three manual speeds and the presets supported by each fan."""
 
 import math
 
@@ -20,7 +20,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class CowayFan(CowayEntity, FanEntity):
     _attr_name = None
     _attr_speed_count = 3
-    _attr_preset_modes = ["manual", "smart", "sleep"]
     _attr_supported_features = (
         FanEntityFeature.SET_SPEED
         | FanEntityFeature.PRESET_MODE
@@ -44,9 +43,15 @@ class CowayFan(CowayEntity, FanEntity):
         return round(speed * 100 / 3) if speed in (1, 2, 3) else None
 
     @property
+    def preset_modes(self):
+        special = "eco" if self.service.has_reported_eco(self.serial) else "sleep"
+        return ["manual", "smart", special]
+
+    @property
     def preset_mode(self):
         mode = self.state_data.settings.get("0002") if self.state_data else None
-        return {0: "manual", 1: "smart", 2: "sleep"}.get(mode)
+        preset = {0: "manual", 1: "smart", 2: "sleep", 6: "eco"}.get(mode)
+        return preset if preset in self.preset_modes else None
 
     async def async_set_percentage(self, percentage):
         if percentage == 0:

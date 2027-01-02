@@ -24,6 +24,15 @@ jobs:
       - run: pytest -q
       - run: node --test tests/web.test.mjs tests/softap.test.mjs
       - run: python scripts/package.py
+  windows-hotspot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: node --test tests/softap.test.mjs
   hassfest:
     runs-on: ubuntu-latest
     steps:
