@@ -145,6 +145,10 @@ class LocalService:
         seen = {attribute[:5] for attribute in reported}
         return False if kinds <= seen else None
 
+    def has_reported_eco(self, serial):
+        """Whether this fan has ever reported Eco, even if it has since changed modes."""
+        return self.devices.get(serial, {}).get("eco_seen", False)
+
     def has_mighty_s_eu_layout(self, serial):
         """Match the PM10 and filter slots seen on the 02FMF in issue #9."""
         reported = self.devices.get(serial, {}).get("reported", ())
@@ -184,25 +188,33 @@ class LocalService:
                 raise
         self.changed(serial)
 
-    async def record_capabilities(self, serial, attributes):
+    async def record_capabilities(self, serial, api, attributes):
         found = set()
         for key in attributes:
             match = CAPABILITY.match(key) if isinstance(key, str) else None
             if match:
                 found.add(f"{'A1010' if match[1] == 'A1012' else match[1]}.{match[2]}")
+        # The mode attribute itself is common to all fans. Its value distinguishes
+        # Eco, which can appear long after we first saw the attribute.
+        mode = attributes.get(f"{api}.0002") if api in ("A1010", "A1012") else None
+        eco = type(mode) is int and mode == SETTINGS["mode"][2]["eco"]
         device = self.devices.get(serial)
-        if device is None or found <= set(device.get("reported", ())):
+        if device is None or (
+            found.issubset(device.get("reported", ())) and (not eco or device.get("eco_seen"))
+        ):
             return
         async with self.enrollment_lock:
             device = self.devices.get(serial)
             if device is None:
                 return
             device["reported"] = sorted(found | set(device.get("reported", ())))
+            if eco:
+                device["eco_seen"] = True
             try:
                 await self.save()
             except OSError:
-                # Still known for this run; the next new attribute saves again.
-                _LOGGER.exception("Could not save the attributes a fan reports")
+                # Still known for this run; the next new capability saves again.
+                _LOGGER.exception("Could not save the fan's capabilities")
 
     def task(self, coroutine):
         task = asyncio.create_task(coroutine)
@@ -424,6 +436,7 @@ class LocalService:
                 "mac": mac,
                 "name": name,
                 "fingerprint": pin,
+                "eco_seen": self.has_reported_eco(serial),
                 # Durable intent: a restart before the first acknowledgement
                 # must retry initialization, not assume the default was applied.
                 "prefilter_default_pending": True,
@@ -525,7 +538,7 @@ class LocalService:
         if isinstance(api, str) and API_NO.fullmatch(api):
             if api in state.reports or len(state.reports) < MAX_REPORT_KINDS:
                 state.reports[api] = attributes
-        await self.record_capabilities(serial, attributes)
+        await self.record_capabilities(serial, api, attributes)
         if api in ("A1010", "A1012"):
             for key, value in attributes.items():
                 if isinstance(key, str) and key.startswith(api + ".") and type(value) is int:

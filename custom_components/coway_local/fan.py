@@ -44,7 +44,7 @@ class CowayFan(CowayEntity, FanEntity):
 
     @property
     def preset_modes(self):
-        special = "eco" if self.service.has_mighty_s_eu_layout(self.serial) else "sleep"
+        special = "eco" if self.service.has_reported_eco(self.serial) else "sleep"
         return ["manual", "smart", special]
 
     @property

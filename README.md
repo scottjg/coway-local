@@ -17,6 +17,8 @@ This is experimental. It implements the protocol observed on one AP-1022K, and t
 
 A fan gets the sensors and alerts it actually reports, so the list differs by model. They appear when the fan first reports them, which can be a few minutes after setup.
 
+**To enable Eco**, select Eco once on the fan’s control panel while it’s connected to Coway Local. When the fan reports mode 6, Home Assistant replaces Sleep with Eco for that fan. It remembers this across mode changes and restarts.
+
 ## Requirements
 
 - Home Assistant Core **2026.10.2** or newer.
@@ -145,6 +147,8 @@ An Airmega 300S and a Mighty-S were set up by a user over Bluetooth on Home Assi
 
 An EU Mighty-S (AP-1512HHS, `02FMF`, MCU `V1.0.0.1`, Wi-Fi `000013`) worked over its hotspot with a standalone copy of the server ([issue 9](https://github.com/scottjg/coway-local/issues/9)). The owner confirmed power, speeds 1–3, smart mode, Eco (`A1011.0002 = 6`), panel light, PM10, air quality level and reconnects. The fan did not confirm sleep.
 
+A Mighty-S paired over Bluetooth also rejected sleep. Selecting Eco on the panel produced `A1010.0002 = 6` and `A1012.0002 = 6` ([issue 12](https://github.com/scottjg/coway-local/issues/12)). Either report enables the Eco preset.
+
 Not tested: other models, other firmware, and Home Assistant Container networking.
 
 Other models may get through Bluetooth setup, because the picker accepts any device that advertises like a Coway fan in setup mode ([how discovery works](BLE_DISCOVERY.md)). That does not make them compatible: the controls use the AP-1022K’s mappings.
@@ -177,7 +181,7 @@ The measurements come from the fan’s periodic `A1020` reports. The level, aler
 
 PM2.5, PM10, the level, the alerts and the covers are named in the code tables of [Coway’s web app](https://iocare2.coway.com/), in its static scripts. The pre-filter alert was seen on with the pre-filter at 0% remaining; the MAX2 alert and the covers have not been seen on. The standard light and filter mappings agree with [PyCoway’s sensor codes](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/constants.py) and [filter conversion](https://github.com/Antonio112009/pycoway/blob/9d5929bee7f4d3a61e45275bb6486669b4b3474e/src/pycoway/devices/parser.py).
 
-**EU Mighty-S exception (experimental).** A fan reporting PM10 and `A1020.0012` and `A1020.0013` without `A1020.0011` gets Eco in place of sleep. The integration treats those slots as pre-filter and MAX2 respectively. This matches the owner's earlier cloud readings (69% and 37%). A report before and after cleaning and resetting just the pre-filter would help verify the assignment. Both alert values were zero, so the alert mapping is still unverified on this model.
+**EU Mighty-S exception (experimental).** When a fan reports PM10, `A1020.0012` and `A1020.0013` without `A1020.0011`, the integration treats `0012` as pre-filter and `0013` as MAX2. This matches the owner's earlier cloud readings (69% and 37%). A report before and after cleaning and resetting just the pre-filter would help verify the assignment. Both alert values were zero, so the alert mapping is still unverified on this model.
 
 A sensor shows “unknown” until the fan’s first report after connecting, and when the fan reports a value that is out of range.
 

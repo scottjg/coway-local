@@ -254,6 +254,32 @@ async def test_reported_attributes_decide_capabilities_and_persist(service, fan)
     await asyncio.to_thread(fan.open)
 
 
+async def test_eco_requires_a_valid_mode_report_and_is_remembered_per_fan(service):
+    first, _ = await enroll(service)
+    other, _ = await enroll(service, mac="001122334466")
+
+    async def report(api, attributes):
+        body = {"header": {"prodId": first.serial, "API_NO": api}, "attributes": attributes}
+        await service.message(first.serial, topic("BEvent", first.serial), json.dumps(body))
+
+    await report("A1020", {"A1020.0002": 6})
+    await report("A1011", {"A1011.0002": 6})
+    await report("A1010", {"A1012.0002": 6})
+    await report("A1010", {"A1010.0002": "6"})
+    await report("A1012", {"A1012.0002": 6.0})
+    assert not service.has_reported_eco(first.serial)
+
+    await report("A1010", {"A1010.0002": 6})
+    assert service.has_reported_eco(first.serial)
+    assert not service.has_reported_eco(other.serial)
+
+    await enroll(service)
+    assert service.has_reported_eco(first.serial)
+    await service.remove(first.serial)
+    await enroll(service)
+    assert not service.has_reported_eco(first.serial)
+
+
 async def test_persistence_reload_and_removal(service, fan):
     ca = (service.root / "ca.pem").read_bytes()
     cert = (service.root / "devices" / f"{fan.serial}.pem").read_bytes()

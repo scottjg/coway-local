@@ -113,11 +113,11 @@ class Fan:
         result.wait_for_publish(timeout=4)
         assert result.is_published()
 
-    def report(self, attributes):
+    def report(self, attributes, api="A1020"):
         self.publish(
             topic("BEvent", self.serial),
             json.dumps(
-                {"header": {"prodId": self.serial, "API_NO": "A1020"}, "attributes": attributes}
+                {"header": {"prodId": self.serial, "API_NO": api}, "attributes": attributes}
             ),
         )
 
